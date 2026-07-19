@@ -1,0 +1,8 @@
+# Set these in Vercel Project Settings -> Environment Variables.
+
+CONTROL_USER=choose_a_login_id
+CONTROL_PASSWORD=choose_a_strong_password
+CONTROL_SECRET=choose_a_long_random_cookie_secret
+
+DROPLET_CONTROL_URL=http://134.209.147.35:3000
+DROPLET_CONTROL_TOKEN=use_the_same_long_random_token_as_droplet

@@ -1,0 +1,440 @@
+//@version=6
+indicator("Bank Nifty EMA/WMA CALL + PUT Indicator", overlay = true, max_labels_count = 500, max_lines_count = 500)
+
+// Indicator version of the app backtest:
+// CALL/LONG  = close above EMA, close crosses above WMA, WMA slopes up.
+// PUT/SHORT  = close below EMA, close crosses below WMA, WMA slopes down.
+// Entries are confirmed on candle close. Stops are checked before trailing updates,
+// matching the backtest engine's conservative bar-by-bar order.
+
+string TZ = "Asia/Kolkata"
+
+// ---------- Inputs ----------
+string gEntry = "Entry"
+bool enableLong = input.bool(true, "Enable BUY CALL / LONG", group = gEntry)
+bool enableShort = input.bool(true, "Enable BUY PUT / SHORT", group = gEntry)
+int emaPeriod = input.int(200, "EMA period", minval = 1, group = gEntry)
+int wmaPeriod = input.int(100, "WMA period", minval = 1, group = gEntry)
+int slopeLookback = input.int(10, "WMA slope lookback", minval = 1, group = gEntry)
+float slopeThreshold = input.float(2.0, "Minimum WMA slope points", minval = 0, step = 0.25, group = gEntry)
+
+string gFilters = "Filters"
+bool useAtrFilter = input.bool(true, "Use ATR filter", group = gFilters)
+int atrPeriod = input.int(14, "ATR period", minval = 1, group = gFilters)
+float atrThreshold = input.float(20.0, "Minimum ATR", minval = 0, step = 0.25, group = gFilters)
+bool useAdxFilter = input.bool(true, "Use ADX filter", group = gFilters)
+int adxPeriod = input.int(14, "ADX period", minval = 1, group = gFilters)
+float adxThreshold = input.float(22.0, "Minimum ADX", minval = 0, maxval = 100, step = 0.5, group = gFilters)
+
+string gTime = "Time Filters"
+bool useNoTradeWindow = input.bool(false, "Use no-trade windows", group = gTime)
+int noTrade1StartHour = input.int(9, "Slot 1 start hour", minval = 0, maxval = 23, group = gTime)
+int noTrade1StartMinute = input.int(15, "Slot 1 start minute", minval = 0, maxval = 59, group = gTime)
+int noTrade1EndHour = input.int(9, "Slot 1 end hour", minval = 0, maxval = 23, group = gTime)
+int noTrade1EndMinute = input.int(45, "Slot 1 end minute", minval = 0, maxval = 59, group = gTime)
+bool useNoTradeWindow2 = input.bool(false, "Use slot 2", group = gTime)
+int noTrade2StartHour = input.int(12, "Slot 2 start hour", minval = 0, maxval = 23, group = gTime)
+int noTrade2StartMinute = input.int(0, "Slot 2 start minute", minval = 0, maxval = 59, group = gTime)
+int noTrade2EndHour = input.int(12, "Slot 2 end hour", minval = 0, maxval = 23, group = gTime)
+int noTrade2EndMinute = input.int(30, "Slot 2 end minute", minval = 0, maxval = 59, group = gTime)
+bool useNoTradeWindow3 = input.bool(false, "Use slot 3", group = gTime)
+int noTrade3StartHour = input.int(14, "Slot 3 start hour", minval = 0, maxval = 23, group = gTime)
+int noTrade3StartMinute = input.int(0, "Slot 3 start minute", minval = 0, maxval = 59, group = gTime)
+int noTrade3EndHour = input.int(14, "Slot 3 end hour", minval = 0, maxval = 23, group = gTime)
+int noTrade3EndMinute = input.int(30, "Slot 3 end minute", minval = 0, maxval = 59, group = gTime)
+bool squareOffIntraday = input.bool(true, "Square off intraday", group = gTime)
+int squareOffHour = input.int(14, "Square-off hour", minval = 0, maxval = 23, group = gTime)
+int squareOffMinute = input.int(45, "Square-off minute", minval = 0, maxval = 59, group = gTime)
+
+string gDays = "Trading Days"
+bool tradeMon = input.bool(true, "Monday", group = gDays)
+bool tradeTue = input.bool(true, "Tuesday", group = gDays)
+bool tradeWed = input.bool(false, "Wednesday", group = gDays)
+bool tradeThu = input.bool(false, "Thursday", group = gDays)
+bool tradeFri = input.bool(true, "Friday", group = gDays)
+
+string gRisk = "Risk"
+float initialSL = input.float(40.0, "Initial stop distance", minval = 0.01, step = 0.25, group = gRisk)
+float breakevenTrigger = input.float(30.0, "Breakeven trigger", minval = 0.01, step = 0.25, group = gRisk)
+float lockTrigger = input.float(40.0, "Lock/trail trigger", minval = 0.01, step = 0.25, group = gRisk)
+float lockAmount = input.float(30.0, "Profit locked after trigger", minval = 0, step = 0.25, group = gRisk)
+float trailGap = input.float(10.0, "Trailing gap", minval = 0.01, step = 0.25, group = gRisk)
+
+string gMonthly = "Monthly Risk Controls"
+bool useMonthlyRiskControls = input.bool(true, "Use monthly locks", group = gMonthly)
+float monthlyReduceSizeAtPct = input.float(5.0, "Reduce size at monthly return %", minval = 0, step = 0.25, group = gMonthly)
+float monthlyReducedSizePct = input.float(50.0, "Reduced size %", minval = 0, maxval = 100, step = 5, group = gMonthly)
+float monthlyFirstLockFloorPct = input.float(3.0, "First lock floor %", minval = 0, step = 0.25, group = gMonthly)
+float monthlySecondTargetPct = input.float(8.0, "Second target %", minval = 0, step = 0.25, group = gMonthly)
+float monthlySecondLockFloorPct = input.float(5.0, "Second lock floor %", minval = 0, step = 0.25, group = gMonthly)
+bool useMonthlyStopAfterReturn = input.bool(false, "Stop after monthly return", group = gMonthly)
+float monthlyStopAfterReturnPct = input.float(10.0, "Stop target %", minval = 0, step = 0.25, group = gMonthly)
+
+string gSummary = "Trade Summary"
+float slippagePoints = input.float(0.5, "Slippage per side", minval = 0, step = 0.25, group = gSummary)
+int lots = input.int(1, "Lots", minval = 1, group = gSummary)
+int lotSize = input.int(35, "Units per lot", minval = 1, group = gSummary)
+float optionDelta = input.float(0.5, "Option delta", minval = 0.01, maxval = 1, step = 0.05, group = gSummary)
+float brokerPerLot = input.float(40.0, "Brokerage/charges per lot", minval = 0, step = 5, group = gSummary)
+float capital = input.float(200000.0, "Capital", minval = 1, step = 10000, group = gSummary)
+bool showTradeLabels = input.bool(true, "Show entry/exit labels", group = gSummary)
+bool showFilterTable = input.bool(true, "Show filter table", group = gSummary)
+
+// ---------- Indicator calculations ----------
+float trueRange = ta.tr(true)
+float upMove = high - high[1]
+float downMove = low[1] - low
+float plusDM = upMove > downMove and upMove > 0 ? upMove : 0
+float minusDM = downMove > upMove and downMove > 0 ? downMove : 0
+
+// Custom Wilder ATR/ADX mirrors lib/indicators.ts warm-up behavior.
+var float customAtr = na
+if bar_index == atrPeriod
+    float atrSeed = 0.0
+    for i = 1 to atrPeriod
+        atrSeed += trueRange[i]
+    customAtr := atrSeed / atrPeriod
+else if bar_index > atrPeriod
+    customAtr := (customAtr * (atrPeriod - 1) + trueRange) / atrPeriod
+
+var float trSmooth = na
+var float plusSmooth = na
+var float minusSmooth = na
+var float adxDxSum = na
+var float customAdx = na
+float currentDx = na
+if bar_index == adxPeriod
+    trSmooth := 0.0
+    plusSmooth := 0.0
+    minusSmooth := 0.0
+    for i = 1 to adxPeriod
+        trSmooth += trueRange[i]
+        plusSmooth += plusDM[i]
+        minusSmooth += minusDM[i]
+    float plusDISeed = trSmooth == 0 ? 0 : plusSmooth / trSmooth * 100
+    float minusDISeed = trSmooth == 0 ? 0 : minusSmooth / trSmooth * 100
+    float diSumSeed = plusDISeed + minusDISeed
+    currentDx := diSumSeed == 0 ? 0 : math.abs(plusDISeed - minusDISeed) / diSumSeed * 100
+    adxDxSum := 0.0
+else if bar_index > adxPeriod
+    trSmooth := trSmooth - trSmooth / adxPeriod + trueRange
+    plusSmooth := plusSmooth - plusSmooth / adxPeriod + plusDM
+    minusSmooth := minusSmooth - minusSmooth / adxPeriod + minusDM
+    float plusDI = trSmooth == 0 ? 0 : plusSmooth / trSmooth * 100
+    float minusDI = trSmooth == 0 ? 0 : minusSmooth / trSmooth * 100
+    float diSum = plusDI + minusDI
+    currentDx := diSum == 0 ? 0 : math.abs(plusDI - minusDI) / diSum * 100
+
+if bar_index > adxPeriod
+    adxDxSum += currentDx
+    if bar_index == 2 * adxPeriod
+        customAdx := adxDxSum / adxPeriod
+    else if bar_index > 2 * adxPeriod
+        customAdx := (customAdx * (adxPeriod - 1) + currentDx) / adxPeriod
+
+float emaValue = ta.ema(close, emaPeriod)
+float wmaValue = ta.wma(close, wmaPeriod)
+bool indicatorsReady = not na(emaValue) and not na(wmaValue) and not na(wmaValue[slopeLookback])
+float wmaSlope = indicatorsReady ? wmaValue - wmaValue[slopeLookback] : na
+
+// ---------- Time and day gates ----------
+int nowMinutes = hour(time, TZ) * 60 + minute(time, TZ)
+inWindow(int startHour, int startMinute, int endHour, int endMinute) =>
+    int noTradeStart = startHour * 60 + startMinute
+    int noTradeEnd = endHour * 60 + endMinute
+    noTradeStart <= noTradeEnd ? nowMinutes >= noTradeStart and nowMinutes < noTradeEnd : nowMinutes >= noTradeStart or nowMinutes < noTradeEnd
+
+bool inNoTradeWindow = inWindow(noTrade1StartHour, noTrade1StartMinute, noTrade1EndHour, noTrade1EndMinute) or (useNoTradeWindow2 and inWindow(noTrade2StartHour, noTrade2StartMinute, noTrade2EndHour, noTrade2EndMinute)) or (useNoTradeWindow3 and inWindow(noTrade3StartHour, noTrade3StartMinute, noTrade3EndHour, noTrade3EndMinute))
+bool timeOk = not useNoTradeWindow or not inNoTradeWindow
+
+int istDay = dayofweek(time, TZ)
+bool dayAllowed = (istDay == dayofweek.monday and tradeMon) or (istDay == dayofweek.tuesday and tradeTue) or (istDay == dayofweek.wednesday and tradeWed) or (istDay == dayofweek.thursday and tradeThu) or (istDay == dayofweek.friday and tradeFri)
+
+int closeHour = hour(time_close, TZ)
+int closeMinute = minute(time_close, TZ)
+int closeMinutes = closeHour * 60 + closeMinute
+int squareOffMinutes = squareOffHour * 60 + squareOffMinute
+bool isSquareOffBar = closeMinutes >= squareOffMinutes and (na(closeMinutes[1]) or closeMinutes[1] < squareOffMinutes)
+bool beforeTradeCutoff = closeMinutes < squareOffMinutes
+
+// ---------- Trade state ----------
+var string positionSide = ""
+var float entryPrice = na
+var float stopPrice = na
+var float bestPrice = na
+var float activeLots = na
+var int stopStage = 0
+
+var int totalTrades = 0
+var int winningTrades = 0
+var int losingTrades = 0
+var int longTrades = 0
+var int shortTrades = 0
+var float netPoints = 0.0
+var float grossProfit = 0.0
+var float grossLoss = 0.0
+var float netCurrency = 0.0
+var float maxEquity = 0.0
+var float maxDrawdownCurrency = 0.0
+var float bestTrade = na
+var float worstTrade = na
+var int riskMonthKey = na
+var float monthlyCurrency = 0.0
+var bool monthReachedFive = false
+var bool monthReachedEight = false
+var bool monthStopped = false
+
+bool inPosition = positionSide != ""
+bool buyCallSignal = false
+bool buyPutSignal = false
+bool stopSignal = false
+bool squareOffSignal = false
+float entrySignalPrice = na
+float exitSignalPrice = na
+float exitPnl = na
+string exitReason = ""
+string exitedSide = ""
+
+calcExit(float price, string side, float entry, float tradeLots) =>
+    float grossPnl = side == "LONG" ? price - entry : entry - price
+    float pnl = grossPnl - 2 * slippagePoints
+    float cost = brokerPerLot * tradeLots
+    float currency = pnl * optionDelta * tradeLots * lotSize - cost
+    [pnl, currency]
+
+if barstate.isconfirmed
+    int currentMonthKey = year(time, TZ) * 100 + month(time, TZ)
+    if na(riskMonthKey) or currentMonthKey != riskMonthKey
+        riskMonthKey := currentMonthKey
+        monthlyCurrency := 0.0
+        monthReachedFive := false
+        monthReachedEight := false
+        monthStopped := false
+
+    if inPosition
+        bool stopHit = positionSide == "LONG" ? low <= stopPrice : high >= stopPrice
+        if stopHit
+            stopSignal := true
+            exitSignalPrice := stopPrice
+            exitReason := "SL HIT"
+            exitedSide := positionSide
+            [pnlStop, currencyStop] = calcExit(exitSignalPrice, positionSide, entryPrice, activeLots)
+            exitPnl := pnlStop
+            totalTrades += 1
+            netPoints += pnlStop
+            netCurrency += currencyStop
+            monthlyCurrency += currencyStop
+            float monthPctStop = capital > 0 ? monthlyCurrency / capital * 100 : 0
+            if useMonthlyRiskControls
+                if monthPctStop >= monthlyReduceSizeAtPct
+                    monthReachedFive := true
+                if monthPctStop >= monthlySecondTargetPct
+                    monthReachedEight := true
+                float floorPctStop = monthReachedEight ? monthlySecondLockFloorPct : monthReachedFive ? monthlyFirstLockFloorPct : na
+                if not na(floorPctStop) and monthPctStop < floorPctStop
+                    monthStopped := true
+            if useMonthlyStopAfterReturn and monthPctStop >= monthlyStopAfterReturnPct
+                monthStopped := true
+            maxEquity := math.max(maxEquity, netCurrency)
+            maxDrawdownCurrency := math.max(maxDrawdownCurrency, maxEquity - netCurrency)
+            bestTrade := na(bestTrade) ? pnlStop : math.max(bestTrade, pnlStop)
+            worstTrade := na(worstTrade) ? pnlStop : math.min(worstTrade, pnlStop)
+            if pnlStop >= 0
+                winningTrades += 1
+                grossProfit += pnlStop
+            else
+                losingTrades += 1
+                grossLoss += math.abs(pnlStop)
+            positionSide := ""
+            entryPrice := na
+            stopPrice := na
+            bestPrice := na
+            activeLots := na
+            stopStage := 0
+        else
+            if positionSide == "LONG"
+                bestPrice := math.max(bestPrice, high)
+            else
+                bestPrice := math.min(bestPrice, low)
+
+            float favorable = positionSide == "LONG" ? bestPrice - entryPrice : entryPrice - bestPrice
+            if favorable >= lockTrigger
+                stopStage := 2
+                if positionSide == "LONG"
+                    float trailingSL = bestPrice - trailGap
+                    float lockedSL = entryPrice + lockAmount
+                    float targetSL = math.max(lockedSL, trailingSL)
+                    if targetSL > stopPrice
+                        stopPrice := targetSL
+                else
+                    float trailingSL = bestPrice + trailGap
+                    float lockedSL = entryPrice - lockAmount
+                    float targetSL = math.min(lockedSL, trailingSL)
+                    if targetSL < stopPrice
+                        stopPrice := targetSL
+            else if favorable >= breakevenTrigger
+                stopStage := 1
+                if positionSide == "LONG" and entryPrice > stopPrice
+                    stopPrice := entryPrice
+                if positionSide == "SHORT" and entryPrice < stopPrice
+                    stopPrice := entryPrice
+
+            if squareOffIntraday and isSquareOffBar
+                squareOffSignal := true
+                exitSignalPrice := close
+                exitReason := "SQUARE OFF"
+                exitedSide := positionSide
+                [pnlSquare, currencySquare] = calcExit(exitSignalPrice, positionSide, entryPrice, activeLots)
+                exitPnl := pnlSquare
+                totalTrades += 1
+                netPoints += pnlSquare
+                netCurrency += currencySquare
+                monthlyCurrency += currencySquare
+                float monthPctSquare = capital > 0 ? monthlyCurrency / capital * 100 : 0
+                if useMonthlyRiskControls
+                    if monthPctSquare >= monthlyReduceSizeAtPct
+                        monthReachedFive := true
+                    if monthPctSquare >= monthlySecondTargetPct
+                        monthReachedEight := true
+                    float floorPctSquare = monthReachedEight ? monthlySecondLockFloorPct : monthReachedFive ? monthlyFirstLockFloorPct : na
+                    if not na(floorPctSquare) and monthPctSquare < floorPctSquare
+                        monthStopped := true
+                if useMonthlyStopAfterReturn and monthPctSquare >= monthlyStopAfterReturnPct
+                    monthStopped := true
+                maxEquity := math.max(maxEquity, netCurrency)
+                maxDrawdownCurrency := math.max(maxDrawdownCurrency, maxEquity - netCurrency)
+                bestTrade := na(bestTrade) ? pnlSquare : math.max(bestTrade, pnlSquare)
+                worstTrade := na(worstTrade) ? pnlSquare : math.min(worstTrade, pnlSquare)
+                if pnlSquare >= 0
+                    winningTrades += 1
+                    grossProfit += pnlSquare
+                else
+                    losingTrades += 1
+                    grossLoss += math.abs(pnlSquare)
+                positionSide := ""
+                entryPrice := na
+                stopPrice := na
+                bestPrice := na
+                activeLots := na
+                stopStage := 0
+
+    bool flatNow = positionSide == ""
+    bool longTrend = indicatorsReady and close > emaValue
+    bool shortTrend = indicatorsReady and close < emaValue
+    bool crossedAbove = indicatorsReady and close[1] <= wmaValue[1] and close > wmaValue
+    bool crossedBelow = indicatorsReady and close[1] >= wmaValue[1] and close < wmaValue
+    bool slopeUp = not na(wmaSlope) and wmaSlope >= slopeThreshold
+    bool slopeDown = not na(wmaSlope) and wmaSlope <= -slopeThreshold
+    bool atrOk = not useAtrFilter or (not na(customAtr) and customAtr >= atrThreshold)
+    bool adxOk = not useAdxFilter or (not na(customAdx) and customAdx >= adxThreshold)
+    bool canEnter = flatNow and beforeTradeCutoff and atrOk and adxOk and timeOk and dayAllowed and not monthStopped
+    bool longEntry = canEnter and enableLong and longTrend and crossedAbove and slopeUp
+    bool shortEntry = canEnter and enableShort and shortTrend and crossedBelow and slopeDown
+
+    if longEntry or shortEntry
+        entrySignalPrice := close
+        float nextLots = useMonthlyRiskControls and (monthReachedFive or monthReachedEight) ? lots * monthlyReducedSizePct / 100 : lots
+        if nextLots > 0
+            activeLots := nextLots
+            if longEntry
+                buyCallSignal := true
+                longTrades += 1
+                positionSide := "LONG"
+                stopPrice := close - initialSL
+                bestPrice := high
+            else
+                buyPutSignal := true
+                shortTrades += 1
+                positionSide := "SHORT"
+                stopPrice := close + initialSL
+                bestPrice := low
+            entryPrice := close
+            stopStage := 0
+
+// ---------- Plots ----------
+plot(emaValue, "EMA trend", color = color.orange, linewidth = 2)
+plot(wmaValue, "WMA signal", color = color.aqua, linewidth = 2)
+plot(positionSide != "" ? entryPrice : na, "Active entry", color = color.new(color.gray, 15), style = plot.style_linebr, linewidth = 2)
+plot(positionSide != "" ? stopPrice : na, "Active stop", color = color.red, style = plot.style_linebr, linewidth = 2)
+
+plotshape(buyCallSignal, title = "BUY CALL", style = shape.labelup, location = location.belowbar, color = color.green, text = "BUY\nCALL", textcolor = color.white, size = size.tiny)
+plotshape(buyPutSignal, title = "SELL / BUY PUT", style = shape.labeldown, location = location.abovebar, color = color.red, text = "SELL\nPUT", textcolor = color.white, size = size.tiny)
+plotshape(stopSignal, title = "Stop exit", style = shape.labelup, location = location.belowbar, color = color.orange, text = "SL", textcolor = color.white, size = size.tiny)
+plotshape(squareOffSignal, title = "Square-off exit", style = shape.labelup, location = location.belowbar, color = color.blue, text = "SQ", textcolor = color.white, size = size.tiny)
+
+if showTradeLabels and buyCallSignal
+    label.new(bar_index, low, "BUY CALL\nEntry: " + str.tostring(entrySignalPrice, format.mintick) + "\nSL: " + str.tostring(entrySignalPrice - initialSL, format.mintick), style = label.style_label_up, color = color.green, textcolor = color.white, size = size.small)
+if showTradeLabels and buyPutSignal
+    label.new(bar_index, high, "SELL / BUY PUT\nEntry: " + str.tostring(entrySignalPrice, format.mintick) + "\nSL: " + str.tostring(entrySignalPrice + initialSL, format.mintick), style = label.style_label_down, color = color.red, textcolor = color.white, size = size.small)
+if showTradeLabels and (stopSignal or squareOffSignal)
+    labelColor = exitPnl >= 0 ? color.green : color.maroon
+    labelY = exitedSide == "LONG" ? high : low
+    labelStyle = exitedSide == "LONG" ? label.style_label_down : label.style_label_up
+    label.new(bar_index, labelY, exitReason + "\nExit: " + str.tostring(exitSignalPrice, format.mintick) + "\nP&L: " + str.tostring(exitPnl, format.mintick) + " pts", style = labelStyle, color = labelColor, textcolor = color.white, size = size.small)
+
+// ---------- Alerts ----------
+alertcondition(buyCallSignal, "BUY CALL", "BUY CALL signal confirmed on {{ticker}} at {{close}}")
+alertcondition(buyPutSignal, "SELL / BUY PUT", "SELL / BUY PUT signal confirmed on {{ticker}} at {{close}}")
+alertcondition(stopSignal, "Stop exit", "Stop-loss exit confirmed on {{ticker}} at {{close}}")
+alertcondition(squareOffSignal, "Square off", "Square-off exit confirmed on {{ticker}} at {{close}}")
+
+if barstate.isrealtime and barstate.isconfirmed
+    if buyCallSignal
+        alert("BUY_CALL|" + syminfo.ticker + "|price=" + str.tostring(entrySignalPrice, format.mintick), alert.freq_once_per_bar_close)
+    if buyPutSignal
+        alert("BUY_PUT|" + syminfo.ticker + "|price=" + str.tostring(entrySignalPrice, format.mintick), alert.freq_once_per_bar_close)
+    if stopSignal
+        alert("STOP_EXIT|" + syminfo.ticker + "|price=" + str.tostring(exitSignalPrice, format.mintick), alert.freq_once_per_bar_close)
+    if squareOffSignal
+        alert("SQUARE_OFF|" + syminfo.ticker + "|price=" + str.tostring(exitSignalPrice, format.mintick), alert.freq_once_per_bar_close)
+
+// ---------- Summary ----------
+var table summary = table.new(position.top_right, 2, 18, border_width = 1)
+if barstate.islast and showFilterTable
+    float winRate = totalTrades > 0 ? winningTrades * 100.0 / totalTrades : 0.0
+    float profitFactor = grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? na : 0.0
+    float openPnl = positionSide == "LONG" ? close - entryPrice : positionSide == "SHORT" ? entryPrice - close : 0.0
+    float roi = capital > 0 ? netCurrency / capital * 100 : 0.0
+    float monthlyRoi = capital > 0 ? monthlyCurrency / capital * 100 : 0.0
+    string status = positionSide == "LONG" ? "CALL @ " + str.tostring(entryPrice, format.mintick) : positionSide == "SHORT" ? "PUT @ " + str.tostring(entryPrice, format.mintick) : "FLAT"
+    string activeStop = positionSide != "" ? str.tostring(stopPrice, format.mintick) : "-"
+    string stageText = stopStage == 2 ? "TRAILING" : stopStage == 1 ? "BREAKEVEN" : positionSide != "" ? "INITIAL" : "-"
+    color header = color.rgb(30, 41, 59)
+    color okBg = color.new(color.green, 70)
+    color badBg = color.new(color.red, 70)
+    table.cell(summary, 0, 0, "TRADE SUMMARY", bgcolor = header, text_color = color.white)
+    table.cell(summary, 1, 0, syminfo.ticker, bgcolor = header, text_color = color.white)
+    table.cell(summary, 0, 1, "Status", text_color = color.white)
+    table.cell(summary, 1, 1, status, text_color = positionSide == "LONG" ? color.lime : positionSide == "SHORT" ? color.red : color.white)
+    table.cell(summary, 0, 2, "Stop / stage", text_color = color.white)
+    table.cell(summary, 1, 2, activeStop + " / " + stageText, text_color = color.orange)
+    table.cell(summary, 0, 3, "Closed trades", text_color = color.white)
+    table.cell(summary, 1, 3, str.tostring(totalTrades), text_color = color.white)
+    table.cell(summary, 0, 4, "CALL / PUT entries", text_color = color.white)
+    table.cell(summary, 1, 4, str.tostring(longTrades) + " / " + str.tostring(shortTrades), text_color = color.white)
+    table.cell(summary, 0, 5, "Wins / losses", text_color = color.white)
+    table.cell(summary, 1, 5, str.tostring(winningTrades) + " / " + str.tostring(losingTrades), text_color = color.white)
+    table.cell(summary, 0, 6, "Win rate", text_color = color.white)
+    table.cell(summary, 1, 6, str.tostring(winRate, "#.##") + "%", text_color = color.white)
+    table.cell(summary, 0, 7, "Profit factor", text_color = color.white)
+    table.cell(summary, 1, 7, na(profitFactor) ? "-" : str.tostring(profitFactor, "#.##"), text_color = color.white)
+    table.cell(summary, 0, 8, "Net P&L", text_color = color.white)
+    table.cell(summary, 1, 8, str.tostring(netPoints, format.mintick) + " pts", text_color = netPoints >= 0 ? color.lime : color.red)
+    table.cell(summary, 0, 9, "Estimated INR", text_color = color.white)
+    table.cell(summary, 1, 9, "Rs " + str.tostring(netCurrency, "#,##0.00"), text_color = netCurrency >= 0 ? color.lime : color.red)
+    table.cell(summary, 0, 10, "ROI / max DD", text_color = color.white)
+    table.cell(summary, 1, 10, str.tostring(roi, "#.##") + "% / Rs " + str.tostring(maxDrawdownCurrency, "#,##0.00"), text_color = color.white)
+    table.cell(summary, 0, 11, "Best / worst", text_color = color.white)
+    table.cell(summary, 1, 11, str.tostring(na(bestTrade) ? 0 : bestTrade, format.mintick) + " / " + str.tostring(na(worstTrade) ? 0 : worstTrade, format.mintick), text_color = color.white)
+    table.cell(summary, 0, 12, "Open P&L", text_color = color.white)
+    table.cell(summary, 1, 12, str.tostring(openPnl, format.mintick) + " pts", text_color = openPnl >= 0 ? color.lime : color.red)
+    table.cell(summary, 0, 13, "ATR / ADX", bgcolor = useAtrFilter and not (not na(customAtr) and customAtr >= atrThreshold) or useAdxFilter and not (not na(customAdx) and customAdx >= adxThreshold) ? badBg : okBg, text_color = color.white)
+    table.cell(summary, 1, 13, str.tostring(customAtr, "#.##") + " / " + str.tostring(customAdx, "#.##"), bgcolor = useAtrFilter and not (not na(customAtr) and customAtr >= atrThreshold) or useAdxFilter and not (not na(customAdx) and customAdx >= adxThreshold) ? badBg : okBg, text_color = color.white)
+    table.cell(summary, 0, 14, "WMA slope", bgcolor = math.abs(wmaSlope) >= slopeThreshold ? okBg : badBg, text_color = color.white)
+    table.cell(summary, 1, 14, str.tostring(wmaSlope, "#.##"), bgcolor = math.abs(wmaSlope) >= slopeThreshold ? okBg : badBg, text_color = color.white)
+    table.cell(summary, 0, 15, "Time / day", bgcolor = timeOk and dayAllowed ? okBg : badBg, text_color = color.white)
+    table.cell(summary, 1, 15, (timeOk ? "OK" : "BLOCK") + " / " + (dayAllowed ? "OK" : "BLOCK"), bgcolor = timeOk and dayAllowed ? okBg : badBg, text_color = color.white)
+    table.cell(summary, 0, 16, "Monthly risk", bgcolor = monthStopped ? badBg : monthReachedFive or monthReachedEight ? okBg : color.new(color.gray, 80), text_color = color.white)
+    table.cell(summary, 1, 16, str.tostring(monthlyRoi, "#.##") + "% / " + (monthStopped ? "STOP" : monthReachedFive or monthReachedEight ? "HALF SIZE" : "FULL SIZE"), bgcolor = monthStopped ? badBg : monthReachedFive or monthReachedEight ? okBg : color.new(color.gray, 80), text_color = color.white)
+    table.cell(summary, 0, 17, "Last signal", text_color = color.white)
+    table.cell(summary, 1, 17, buyCallSignal ? "BUY CALL" : buyPutSignal ? "BUY PUT" : stopSignal ? "SL EXIT" : squareOffSignal ? "SQUARE OFF" : "-", text_color = color.white)
