@@ -77,6 +77,39 @@ def print_rows(rows: list[dict[str, Any]], limit: int = 20) -> None:
         print(f"{idx}. token={token} | symbol={symbol} | segment={segment} | type={instrument_type}")
 
 
+def error_value(rows: list[dict[str, Any]]) -> Any:
+    if len(rows) != 1:
+        return None
+    return first(rows[0], "error", "message", "errorMessage", "error_description")
+
+
+def search_banknifty(broker: KotakNeoBroker) -> list[dict[str, Any]]:
+    if broker.client is None:
+        return []
+
+    matches: list[dict[str, Any]] = []
+    for symbol in ("BANKNIFTY", "NIFTY BANK"):
+        try:
+            raw = broker.client.search_scrip(
+                exchange_segment="nse_cm",
+                symbol=symbol,
+                expiry="",
+                option_type="",
+                strike_price="",
+            )
+        except Exception as exc:
+            print(f"Search {symbol}: failed: {exc}")
+            continue
+
+        rows = _rows_from_scrip_master(raw)
+        error = error_value(rows)
+        if error:
+            print(f"Search {symbol}: {error}")
+            continue
+        matches.extend(row for row in rows if likely_banknifty(row))
+    return matches
+
+
 def main() -> None:
     load_env_file()
     print("Kotak Neo Bank Nifty index token finder")
@@ -94,7 +127,8 @@ def main() -> None:
     broker = KotakNeoBroker(credentials, dry_run=False)
     broker.login()
 
-    segments = ["nse_cm", "nse_idx", "nse_index", "nse_indices", ""]
+    # The current Kotak v2 SDK documents nse_cm as the supported NSE cash segment.
+    segments = ["nse_cm"]
     all_candidates: list[tuple[str, dict[str, Any]]] = []
     samples: list[tuple[str, list[dict[str, Any]]]] = []
 
@@ -106,12 +140,20 @@ def main() -> None:
             continue
 
         rows = _rows_from_scrip_master(raw)
-        print(f"Segment {segment or '<blank>'}: {len(rows)} row(s)")
+        error = error_value(rows)
+        if error:
+            print(f"Segment {segment}: {error}")
+            continue
+        print(f"Segment {segment}: {len(rows)} row(s)")
         if rows:
             samples.append((segment or "<blank>", rows[:3]))
         for row in rows:
             if likely_banknifty(row):
                 all_candidates.append((segment or "<blank>", row))
+
+    if not all_candidates:
+        for row in search_banknifty(broker):
+            all_candidates.append(("nse_cm search", row))
 
     if not all_candidates:
         print("\nNo Bank Nifty rows found by text search.")
