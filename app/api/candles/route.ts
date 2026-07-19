@@ -35,6 +35,10 @@ function controlSecret() {
   return process.env.CONTROL_SECRET || process.env.BOT_CONTROL_TOKEN || "dev-control-secret"
 }
 
+function cleanSecret(value: unknown) {
+  return String(value ?? "").trim()
+}
+
 function signSession(user: string) {
   const payload = `${user}:${Date.now()}`
   const sig = createHmac("sha256", controlSecret()).update(payload).digest("hex")
@@ -89,15 +93,22 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
     if (body?.action === "control-config") {
-      return NextResponse.json({ remoteConfigured: Boolean(process.env.DROPLET_CONTROL_URL) })
+      return NextResponse.json({
+        remoteConfigured: Boolean(process.env.DROPLET_CONTROL_URL),
+        controlLoginConfigured: Boolean(process.env.CONTROL_USER && process.env.CONTROL_PASSWORD),
+        controlUserLength: cleanSecret(process.env.CONTROL_USER).length,
+        controlPasswordLength: cleanSecret(process.env.CONTROL_PASSWORD).length,
+      })
     }
     if (body?.action === "control-login") {
-      const user = String(body?.payload?.username ?? body?.username ?? "")
-      const password = String(body?.payload?.password ?? body?.password ?? "")
+      const user = cleanSecret(body?.payload?.username ?? body?.username)
+      const password = cleanSecret(body?.payload?.password ?? body?.password)
+      const expectedUser = cleanSecret(process.env.CONTROL_USER)
+      const expectedPassword = cleanSecret(process.env.CONTROL_PASSWORD)
       if (!process.env.CONTROL_USER || !process.env.CONTROL_PASSWORD) {
         return NextResponse.json({ error: "Control login is not configured." }, { status: 500 })
       }
-      if (user !== process.env.CONTROL_USER || password !== process.env.CONTROL_PASSWORD) {
+      if (user !== expectedUser || password !== expectedPassword) {
         return NextResponse.json({ error: "Invalid login." }, { status: 401 })
       }
       const res = NextResponse.json({ ok: true })
