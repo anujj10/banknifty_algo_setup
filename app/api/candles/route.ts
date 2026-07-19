@@ -39,6 +39,16 @@ function cleanSecret(value: unknown) {
   return String(value ?? "").trim()
 }
 
+function controlLoginDiagnostics(user?: string, password?: string) {
+  return {
+    controlLoginConfigured: Boolean(process.env.CONTROL_USER && process.env.CONTROL_PASSWORD),
+    expectedUserLength: cleanSecret(process.env.CONTROL_USER).length,
+    expectedPasswordLength: cleanSecret(process.env.CONTROL_PASSWORD).length,
+    receivedUserLength: user === undefined ? undefined : user.length,
+    receivedPasswordLength: password === undefined ? undefined : password.length,
+  }
+}
+
 function signSession(user: string) {
   const payload = `${user}:${Date.now()}`
   const sig = createHmac("sha256", controlSecret()).update(payload).digest("hex")
@@ -95,9 +105,7 @@ export async function POST(req: Request) {
     if (body?.action === "control-config") {
       return NextResponse.json({
         remoteConfigured: Boolean(process.env.DROPLET_CONTROL_URL),
-        controlLoginConfigured: Boolean(process.env.CONTROL_USER && process.env.CONTROL_PASSWORD),
-        controlUserLength: cleanSecret(process.env.CONTROL_USER).length,
-        controlPasswordLength: cleanSecret(process.env.CONTROL_PASSWORD).length,
+        ...controlLoginDiagnostics(),
       })
     }
     if (body?.action === "control-login") {
@@ -106,10 +114,16 @@ export async function POST(req: Request) {
       const expectedUser = cleanSecret(process.env.CONTROL_USER)
       const expectedPassword = cleanSecret(process.env.CONTROL_PASSWORD)
       if (!process.env.CONTROL_USER || !process.env.CONTROL_PASSWORD) {
-        return NextResponse.json({ error: "Control login is not configured." }, { status: 500 })
+        return NextResponse.json(
+          { error: "Control login is not configured.", diagnostics: controlLoginDiagnostics(user, password) },
+          { status: 500 },
+        )
       }
       if (user !== expectedUser || password !== expectedPassword) {
-        return NextResponse.json({ error: "Invalid login." }, { status: 401 })
+        return NextResponse.json(
+          { error: "Invalid login.", diagnostics: controlLoginDiagnostics(user, password) },
+          { status: 401 },
+        )
       }
       const res = NextResponse.json({ ok: true })
       res.cookies.set("algo_session", signSession(user), {
