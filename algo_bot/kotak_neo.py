@@ -111,6 +111,39 @@ class KotakNeoBroker:
             tag=tag,
         )
 
+    def account_snapshot(self) -> dict[str, Any]:
+        if self.dry_run:
+            return {
+                "balance": {"dry_run": True},
+                "positions": [],
+                "orders": [],
+                "trades": [],
+                "holdings": [],
+            }
+        if self.client is None:
+            raise RuntimeError("Call login() before requesting account snapshot.")
+        return {
+            "balance": self._call_first(["limits", "margin", "funds", "fund_limits"]),
+            "positions": self._call_first(["positions", "position_report"]),
+            "orders": self._call_first(["order_report", "orders", "order_book"]),
+            "trades": self._call_first(["trade_report", "trades", "trade_book"]),
+            "holdings": self._call_first(["holdings", "portfolio_holdings"]),
+        }
+
+    def _call_first(self, names: list[str]) -> Any:
+        errors: list[str] = []
+        for name in names:
+            method = getattr(self.client, name, None)
+            if not callable(method):
+                continue
+            try:
+                return method()
+            except TypeError as err:
+                errors.append(f"{name}: {err}")
+            except Exception as err:
+                errors.append(f"{name}: {err}")
+        return {"unavailable": True, "tried": names, "errors": errors[-3:]}
+
 
 def _normalize_mobile(value: str) -> str:
     mobile = value.strip().replace(" ", "").replace("-", "")

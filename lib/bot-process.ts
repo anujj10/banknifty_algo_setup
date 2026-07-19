@@ -9,11 +9,11 @@ export interface BotStartPayload {
   ucc?: string
   mpin?: string
   totp: string
-  indexToken: string
+  indexToken?: string
   scripMasterCsv?: string
-  lots: number
-  lotSize: number
-  capital: number
+  lots?: number
+  lotSize?: number
+  capital?: number
 }
 
 const root = process.cwd()
@@ -90,14 +90,17 @@ class BotProcessManager {
     const base = JSON.parse(readFileSync(localConfigPath, "utf-8")) as Record<string, any>
     base.dry_run = payload.dryRun
     base.prompt_credentials = false
-    base.lots = payload.lots
-    base.lot_size = payload.lotSize
-    base.capital = payload.capital
+    base.lots = payload.lots ?? Number(base.lots ?? 1)
+    base.lot_size = payload.lotSize ?? Number(base.lot_size ?? 35)
+    base.capital = payload.capital ?? Number(base.capital ?? 200000)
     base.state_path = "algo_bot/state.json"
-    base.index_subscription = {
-      ...(base.index_subscription ?? {}),
-      instrument_token: payload.indexToken,
-      exchange_segment: "nse_cm",
+    const indexToken = payload.indexToken?.trim()
+    if (indexToken) {
+      base.index_subscription = {
+        ...(base.index_subscription ?? {}),
+        instrument_token: indexToken,
+        exchange_segment: "nse_cm",
+      }
     }
     base.option_selection = {
       ...(base.option_selection ?? {}),

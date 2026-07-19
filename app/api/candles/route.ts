@@ -132,10 +132,8 @@ export async function POST(req: Request) {
     if (body?.action === "bot-start") {
       if (!requireControlToken(req)) return NextResponse.json({ error: "Forbidden." }, { status: 403 })
       const payload = body.payload as BotStartPayload
-      for (const key of ["totp", "indexToken"] as const) {
-        if (!String(payload?.[key] ?? "").trim()) {
-          return NextResponse.json({ error: `${key} is required.` }, { status: 400 })
-        }
+      if (!String(payload?.totp ?? "").trim()) {
+        return NextResponse.json({ error: "totp is required." }, { status: 400 })
       }
       return NextResponse.json(botManager.start(payload))
     }

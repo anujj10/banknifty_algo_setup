@@ -54,6 +54,15 @@ class BotState:
         self.open_position: dict[str, Any] | None = None
         self.trades: list[dict[str, Any]] = []
         self.logs: list[str] = []
+        self.account: dict[str, Any] = {
+            "balance": None,
+            "positions": [],
+            "orders": [],
+            "trades": [],
+            "holdings": [],
+            "error": None,
+            "updated_at": None,
+        }
         self.running = True
         self.dry_run = True
         self.lots = 0
@@ -96,6 +105,18 @@ class BotState:
         self.open_position = None
         self.save()
 
+    def set_account(self, snapshot: dict[str, Any]) -> None:
+        self.account = {
+            "balance": snapshot.get("balance"),
+            "positions": snapshot.get("positions") or [],
+            "orders": snapshot.get("orders") or [],
+            "trades": snapshot.get("trades") or [],
+            "holdings": snapshot.get("holdings") or [],
+            "error": snapshot.get("error"),
+            "updated_at": int(time.time()),
+        }
+        self.save()
+
     def stop(self) -> None:
         self.running = False
         self.save()
@@ -123,6 +144,7 @@ class BotState:
                 "net_pnl_currency_estimate": net_currency,
                 "roi_estimate": (net_currency / self.capital * 100) if self.capital else 0,
             },
+            "account": self.account,
             "logs": self.logs,
             "updated_at": int(time.time()),
         }
@@ -239,6 +261,20 @@ def run(config_path: Path) -> None:
     broker = KotakNeoBroker(_credentials(raw.get("kotak", {}), prompt_credentials), dry_run=dry_run)
     broker.login()
     option_selector = OptionSelector(broker, option_selection_config) if option_selection_config.enabled else None
+    last_account_refresh = 0.0
+
+    def refresh_account_snapshot(force: bool = False) -> None:
+        nonlocal last_account_refresh
+        now = time.time()
+        if not force and now - last_account_refresh < 15:
+            return
+        last_account_refresh = now
+        try:
+            state.set_account(broker.account_snapshot())
+        except Exception as exc:
+            state.set_account({"error": str(exc)})
+
+    refresh_account_snapshot(force=True)
 
     state.log(
         f"Bot started | dry_run={dry_run} | lots={lots} | lot_size={lot_size} | qty={quantity} | "
@@ -273,6 +309,7 @@ def run(config_path: Path) -> None:
                 quantity=quantity,
                 tag=f"EMA_WMA_{signal.side}",
             )
+            refresh_account_snapshot(force=True)
             strategy.confirm_entry(signal, symbol, quantity)
             state.set_open({
                 "side": signal.side,
@@ -299,9 +336,11 @@ def run(config_path: Path) -> None:
                 tag=f"EMA_WMA_EXIT_{signal.side}",
             )
             state.close_trade(exit_index_price=signal.index_price, reason=signal.reason)
+            refresh_account_snapshot(force=True)
             strategy.confirm_exit()
 
     def on_message(message: Any) -> None:
+        refresh_account_snapshot()
         tick = _extract_tick(message)
         if tick is None:
             return
@@ -319,6 +358,7 @@ def run(config_path: Path) -> None:
 
     try:
         while True:
+            refresh_account_snapshot()
             time.sleep(1)
     finally:
         state.stop()
