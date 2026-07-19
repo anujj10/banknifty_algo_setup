@@ -101,6 +101,7 @@ export function RemoteControlDashboard() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [totp, setTotp] = useState("")
+  const [indexToken, setIndexToken] = useState("")
   const [dryRun, setDryRun] = useState(true)
   const [status, setStatus] = useState<BotStatus | null>(null)
 
@@ -139,7 +140,7 @@ export function RemoteControlDashboard() {
     setBusy(true)
     setError(null)
     try {
-      const data = await request("control-start", { dryRun, totp })
+      const data = await request("control-start", { dryRun, totp, indexToken })
       setStatus(data)
       setTotp("")
     } catch (err) {
@@ -205,6 +206,10 @@ export function RemoteControlDashboard() {
           <label className="grid gap-1.5">
             <span className="text-xs text-muted-foreground">Current Kotak TOTP</span>
             <input className={inputCls} value={totp} onChange={(e) => setTotp(e.target.value)} autoComplete="one-time-code" inputMode="numeric" />
+          </label>
+          <label className="grid gap-1.5">
+            <span className="text-xs text-muted-foreground">Bank Nifty Index Token</span>
+            <input className={inputCls} value={indexToken} onChange={(e) => setIndexToken(e.target.value)} autoComplete="off" />
           </label>
           <button onClick={() => setDryRun((v) => !v)} className={cn("h-9 rounded-md border text-sm font-semibold", dryRun ? "border-primary bg-primary/15 text-primary" : "border-destructive bg-destructive/15 text-destructive")}>
             {dryRun ? "Dry Run" : "Live Orders"}

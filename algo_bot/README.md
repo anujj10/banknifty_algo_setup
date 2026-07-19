@@ -69,6 +69,7 @@ KOTAK_MOBILE_NUMBER=...
 KOTAK_UCC=...
 KOTAK_MPIN=...
 KOTAK_ENVIRONMENT=prod
+BANKNIFTY_INDEX_TOKEN=...
 ```
 
 Do not store `KOTAK_TOTP` for the daily control flow.
@@ -90,7 +91,7 @@ DROPLET_CONTROL_URL=http://134.209.147.35:3000
 DROPLET_CONTROL_TOKEN=same_token_as_BOT_CONTROL_TOKEN
 ```
 
-After redeploying, Vercel shows a login page. Once logged in, enter only the current Kotak TOTP and press Start.
+After redeploying, Vercel shows a login page. Once logged in, enter the current Kotak TOTP and press Start. If `BANKNIFTY_INDEX_TOKEN` is not set on the droplet, paste the Bank Nifty index token in the remote panel before starting.
 
 The active strategy settings are:
 

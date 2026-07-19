@@ -21,6 +21,7 @@ const localConfigPath = path.join(root, "algo_bot", "config.local.json")
 const runtimeConfigPath = path.join(root, "algo_bot", "runtime.ui.json")
 const statePath = path.join(root, "algo_bot", "state.json")
 const kotakEnvPath = path.join(root, "algo_bot", "kotak.env")
+const placeholderIndexToken = "BANKNIFTY_INDEX_TOKEN_FROM_SCRIP_MASTER"
 
 function pythonPath() {
   if (process.env.BOT_PYTHON) return process.env.BOT_PYTHON
@@ -94,7 +95,11 @@ class BotProcessManager {
     base.lot_size = payload.lotSize ?? Number(base.lot_size ?? 35)
     base.capital = payload.capital ?? Number(base.capital ?? 200000)
     base.state_path = "algo_bot/state.json"
-    const indexToken = payload.indexToken?.trim()
+    const configuredIndexToken = String(base.index_subscription?.instrument_token ?? "").trim()
+    const indexToken = payload.indexToken?.trim() || process.env.BANKNIFTY_INDEX_TOKEN?.trim() || configuredIndexToken
+    if (!indexToken || indexToken === placeholderIndexToken) {
+      throw new Error("indexToken is required. Enter the Bank Nifty index token or set BANKNIFTY_INDEX_TOKEN on the droplet.")
+    }
     if (indexToken) {
       base.index_subscription = {
         ...(base.index_subscription ?? {}),
