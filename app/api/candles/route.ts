@@ -92,8 +92,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ remoteConfigured: Boolean(process.env.DROPLET_CONTROL_URL) })
     }
     if (body?.action === "control-login") {
-      const user = String(body?.username ?? "")
-      const password = String(body?.password ?? "")
+      const user = String(body?.payload?.username ?? body?.username ?? "")
+      const password = String(body?.payload?.password ?? body?.password ?? "")
       if (!process.env.CONTROL_USER || !process.env.CONTROL_PASSWORD) {
         return NextResponse.json({ error: "Control login is not configured." }, { status: 500 })
       }
