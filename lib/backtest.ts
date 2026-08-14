@@ -71,7 +71,9 @@ interface MonthlyRiskState {
  *   hits `breakevenTrigger`. Once profit crosses `lockTrigger`, lock `lockAmount`
  *   pts of profit and trail with `trailGap` pts behind the best price.
  */
-export function runBacktest(candles: Candle[], config: BacktestConfig): BacktestResult {
+// evaluationStartTime lets a caller supply earlier candles solely to warm up
+// indicators. Entries before that boundary are never allowed.
+export function runBacktest(candles: Candle[], config: BacktestConfig, evaluationStartTime?: number): BacktestResult {
   const closes = candles.map((c) => c.close)
   const emaArr = ema(closes, config.emaPeriod)
   const wmaArr = wma(closes, config.wmaPeriod)
@@ -295,7 +297,10 @@ export function runBacktest(candles: Candle[], config: BacktestConfig): Backtest
       const shortEntry = config.enableShort && shortTrend && crossedBelow && slopeDown
       const longEntry = config.enableLong && longTrend && crossedAbove && slopeUp
 
-      if ((shortEntry || longEntry) && atrOk && adxOk && timeOk && dayOk && dayHasRoom && beforeCutoff && !monthState.stopped) {
+      if (
+        (evaluationStartTime == null || c.time >= evaluationStartTime) &&
+        (shortEntry || longEntry) && atrOk && adxOk && timeOk && dayOk && dayHasRoom && beforeCutoff && !monthState.stopped
+      ) {
         const side = shortEntry ? "SHORT" : "LONG"
         const lots = effectiveLotsForEntry(monthState)
         const qty = lots * lotSize

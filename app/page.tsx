@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Activity, AlertCircle, TrendingDown, CandlestickChart } from "lucide-react"
 import { BacktestForm, type RunPayload } from "@/components/backtest-form"
 import { BotDashboardSwitch } from "@/components/bot-dashboard-switch"
@@ -8,6 +8,7 @@ import { StatCards } from "@/components/stat-cards"
 import { EquityChart } from "@/components/equity-chart"
 import { MetricsPanel } from "@/components/metrics-panel"
 import { TradesTable } from "@/components/trades-table"
+import { RobustnessAnalysis } from "@/components/robustness-analysis"
 import { runBacktest } from "@/lib/backtest"
 import { INDICES } from "@/lib/format"
 import type { BacktestResult, Candle, MonthlyStat } from "@/lib/types"
@@ -38,7 +39,7 @@ function mergeMonthlyNoLockComparison(actual: MonthlyStat[], noLock: MonthlyStat
 }
 
 export default function Page() {
-  const [view, setView] = useState<"live" | "backtest">("live")
+  const [view, setView] = useState<"live" | "backtest" | "robustness">("live")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
@@ -105,7 +106,7 @@ export default function Page() {
                 Bank Nifty EMA/WMA Algo Desk
               </h1>
               <p className="text-xs text-muted-foreground">
-                Live Kotak Neo bot and backtest workspace for the 0.50-delta CALL / PUT strategy
+                Fyers API trading bot and backtest workspace for the CALL / PUT strategy
               </p>
             </div>
           </div>
@@ -124,6 +125,13 @@ export default function Page() {
             >
               Backtest
             </button>
+            <button
+              type="button"
+              onClick={() => setView("robustness")}
+              className={`h-9 px-4 text-sm font-semibold transition ${view === "robustness" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              Robustness
+            </button>
           </div>
         </div>
       </header>
@@ -132,6 +140,8 @@ export default function Page() {
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
           <BotDashboardSwitch />
         </div>
+      ) : view === "robustness" ? (
+        <RobustnessAnalysis />
       ) : (
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[380px_1fr]">
         {/* Left: form */}

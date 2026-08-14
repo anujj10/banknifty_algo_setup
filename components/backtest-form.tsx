@@ -16,16 +16,16 @@ export interface RunPayload {
   config: BacktestConfig
 }
 
-const DEFAULT_CONFIG: BacktestConfig = {
+export const DEFAULT_CONFIG: BacktestConfig = {
   enableLong: true,
   enableShort: true,
   emaPeriod: 200,
   wmaPeriod: 100,
-  initialSL: 40,
-  breakevenTrigger: 30,
-  lockTrigger: 40,
+  initialSL: 39,
+  breakevenTrigger: 20,
+  lockTrigger: 29,
   lockAmount: 30,
-  trailGap: 10,
+  trailGap: 5,
   slopeLookback: 10,
   slopeThreshold: 2,
   squareOffIntraday: true,
@@ -34,12 +34,12 @@ const DEFAULT_CONFIG: BacktestConfig = {
   atrThreshold: 20,
   useAdxFilter: true,
   adxPeriod: 14,
-  adxThreshold: 20,
+  adxThreshold: 21,
   useNoTradeWindow: false,
   noTradeWindows: [{ start: "09:15", end: "09:45" }],
   noTradeStart: "09:15",
   noTradeEnd: "09:45",
-  tradeDays: [1, 2, 3, 4, 5],
+  tradeDays: [1, 2, 5],
   useMonthlyRiskControls: true,
   monthlyReduceSizeAtPct: 5,
   monthlyReducedSizePct: 50,
@@ -611,7 +611,7 @@ export function BacktestForm({
           <Field label="Lots">
             <NumberInput value={config.lots} onChange={(n) => setCfg({ lots: n })} min={1} />
           </Field>
-          <Field label="Lot size (units)" hint="Nifty 75 · Bank Nifty 35">
+          <Field label="Lot size (units)" hint="Nifty 75 · Bank Nifty 30">
             <NumberInput value={config.lotSize} onChange={(n) => setCfg({ lotSize: n })} min={1} />
           </Field>
           <Field label="Option delta" hint="0.5 = ATM · premium = pts × delta">
