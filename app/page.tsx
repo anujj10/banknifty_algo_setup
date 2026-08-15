@@ -9,6 +9,7 @@ import { EquityChart } from "@/components/equity-chart"
 import { MetricsPanel } from "@/components/metrics-panel"
 import { TradesTable } from "@/components/trades-table"
 import { RobustnessAnalysisV2 } from "@/components/robustness-analysis-v2"
+import { RobustnessConditions } from "@/components/robustness-conditions"
 import { runBacktest } from "@/lib/backtest"
 import { INDICES } from "@/lib/format"
 import type { BacktestResult, Candle, MonthlyStat } from "@/lib/types"
@@ -141,7 +142,10 @@ export default function Page() {
           <BotDashboardSwitch />
         </div>
       ) : view === "robustness" ? (
-        <RobustnessAnalysisV2 />
+        <>
+          <RobustnessAnalysisV2 />
+          <RobustnessConditions />
+        </>
       ) : (
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[380px_1fr]">
         {/* Left: form */}
