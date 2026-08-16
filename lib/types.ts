@@ -43,9 +43,11 @@ export interface BacktestConfig {
   monthlySecondLockFloorPct: number // stop new trades if return falls below this after second target
   useMonthlyStopAfterReturn: boolean // stop new trades as soon as monthly return reaches target
   monthlyStopAfterReturnPct: number // monthly return % where trading stops for the month
+  useMonthlyStopAfterLoss: boolean // stop new trades after the realized monthly loss limit
+  monthlyStopAfterLossPct: number // positive loss percentage, e.g. 3 means stop at -3%
   // --- position sizing & costs ---
   lots: number // number of lots traded per position
-  lotSize: number // units per lot (Nifty 50 = 75, Bank Nifty = 35)
+  lotSize: number // units per lot (Nifty 50 = 75, Bank Nifty = 30)
   delta: number // option delta (0.5 = ATM); premium moves delta x index points
   slippage: number // points of slippage per side (applied on entry and exit)
   brokerPerLot: number // round-trip brokerage + charges per lot (INR)
@@ -115,7 +117,7 @@ export interface BacktestResult {
 export interface RiskMetrics {
   sharpe: number // annualized Sharpe ratio (per-trade returns)
   sortino: number // annualized Sortino ratio (downside deviation)
-  cagr: number // compound annual growth rate (%)
+  cagr: number // annualized return on fixed starting capital (%)
   recoveryFactor: number // net profit / max drawdown
   maxConsecutiveWins: number
   maxConsecutiveLosses: number

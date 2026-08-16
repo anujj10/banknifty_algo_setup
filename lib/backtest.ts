@@ -181,6 +181,9 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
     if (config.useMonthlyStopAfterReturn && monthPct >= config.monthlyStopAfterReturnPct) {
       state.stopped = true
     }
+    if (config.useMonthlyStopAfterLoss && monthPct <= -config.monthlyStopAfterLossPct) {
+      state.stopped = true
+    }
 
     open = null
   }
@@ -483,10 +486,9 @@ function computeMetrics(
   const sharpe = std > 0 ? (mean / std) * annualFactor : 0
   const sortino = downsideDev > 0 ? (mean / downsideDev) * annualFactor : 0
 
-  const cagr =
-    capital > 0 && finalCapital > 0
-      ? (Math.pow(finalCapital / capital, 1 / years) - 1) * 100
-      : 0
+  // Fixed-capital accounting: profits are not added to the capital base for
+  // future periods. This is an annualized simple return, not compounded CAGR.
+  const cagr = capital > 0 ? ((netPnlCurrency / capital) / years) * 100 : 0
   const recoveryFactor = maxDrawdownCurrency > 0 ? netPnlCurrency / maxDrawdownCurrency : 0
 
   // Consecutive win/loss streaks.
@@ -549,12 +551,11 @@ function computeYearly(trades: Trade[], capital: number): YearlyStat[] {
   }
 
   const years = [...byYear.keys()].sort((a, b) => a - b)
-  let equity = capital
   return years.map((year) => {
     const b = byYear.get(year)!
-    const startCapital = equity
-    const endCapital = startCapital + b.pnlCurrency
-    equity = endCapital
+    // Each calendar year is measured against the same original capital.
+    const startCapital = capital
+    const endCapital = capital + b.pnlCurrency
     return {
       year,
       trades: b.trades,

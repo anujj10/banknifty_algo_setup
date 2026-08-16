@@ -103,7 +103,7 @@ export function exportSummaryCsv(result: BacktestResult, label: string): void {
   sections.push(["Starting Capital (INR)", Math.round(s.capital)])
   sections.push(["Final Capital (INR)", Math.round(s.finalCapital)])
   sections.push(["ROI (%)", s.roi.toFixed(2)])
-  sections.push(["CAGR (%)", m.cagr.toFixed(2)])
+  sections.push(["Annualized Return - Fixed Capital (%)", m.cagr.toFixed(2)])
   sections.push([])
   sections.push(["Risk Metrics", ""])
   sections.push(["Sharpe Ratio", m.sharpe.toFixed(2)])

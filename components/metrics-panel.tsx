@@ -12,7 +12,7 @@ export function MetricsPanel({ result, label }: { result: BacktestResult; label:
   const items: { label: string; value: string; hint?: string; tone?: "pos" | "neg" | "neutral" }[] = [
     { label: "Sharpe Ratio", value: fmtNum(m.sharpe), hint: "annualized", tone: m.sharpe >= 1 ? "pos" : m.sharpe < 0 ? "neg" : "neutral" },
     { label: "Sortino Ratio", value: fmtNum(m.sortino), hint: "downside risk", tone: m.sortino >= 1 ? "pos" : m.sortino < 0 ? "neg" : "neutral" },
-    { label: "CAGR", value: `${fmtPts(m.cagr, 2)}%`, hint: "compounded / yr", tone: m.cagr >= 0 ? "pos" : "neg" },
+    { label: "Annualized Return", value: `${fmtPts(m.cagr, 2)}%`, hint: "fixed capital / yr", tone: m.cagr >= 0 ? "pos" : "neg" },
     { label: "Recovery Factor", value: fmtNum(m.recoveryFactor), hint: "profit / drawdown", tone: m.recoveryFactor >= 1 ? "pos" : "neutral" },
     { label: "Max Win Streak", value: String(m.maxConsecutiveWins), hint: "consecutive", tone: "pos" },
     { label: "Max Loss Streak", value: String(m.maxConsecutiveLosses), hint: "consecutive", tone: "neg" },

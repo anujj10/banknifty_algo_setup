@@ -48,6 +48,8 @@ export const DEFAULT_CONFIG: BacktestConfig = {
   monthlySecondLockFloorPct: 5,
   useMonthlyStopAfterReturn: false,
   monthlyStopAfterReturnPct: 10,
+  useMonthlyStopAfterLoss: false,
+  monthlyStopAfterLossPct: 3,
   lots: 1,
   lotSize: INDICES[0].lotSize,
   delta: 0.5,
@@ -550,6 +552,20 @@ export function BacktestForm({
               {config.useMonthlyStopAfterReturn ? "Enabled" : "Disabled"}
             </button>
           </Field>
+          <Field label="Stop after loss" hint="Optional monthly loss circuit breaker">
+            <button
+              type="button"
+              onClick={() => setCfg({ useMonthlyStopAfterLoss: !config.useMonthlyStopAfterLoss })}
+              className={cn(
+                "h-9 rounded-md border text-sm font-medium transition",
+                config.useMonthlyStopAfterLoss
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border bg-input/30 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {config.useMonthlyStopAfterLoss ? "Enabled" : "Disabled"}
+            </button>
+          </Field>
           <Field label="Reduce size at (%)" hint="Monthly target that switches to reduced size">
             <NumberInput
               value={config.monthlyReduceSizeAtPct}
@@ -595,6 +611,14 @@ export function BacktestForm({
             <NumberInput
               value={config.monthlyStopAfterReturnPct}
               onChange={(n) => setCfg({ monthlyStopAfterReturnPct: n })}
+              min={0}
+              step={0.25}
+            />
+          </Field>
+          <Field label="Monthly loss limit (%)" hint="No more trades once realized return reaches this loss">
+            <NumberInput
+              value={config.monthlyStopAfterLossPct}
+              onChange={(n) => setCfg({ monthlyStopAfterLossPct: n })}
               min={0}
               step={0.25}
             />
