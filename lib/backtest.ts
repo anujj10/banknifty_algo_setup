@@ -352,7 +352,23 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
     closePosition(last.time, last.close, "End of Data")
   }
 
-  return buildResult(trades, config, baseQty)
+  const result = buildResult(trades, config, baseQty)
+  // Keep zero-trade calendar years visible. Without this, the yearly table can
+  // misleadingly look as though older returned data was never evaluated.
+  const yearsInData = [...new Set(candles.map((c) => istYear(c.time)))].sort((a, b) => a - b)
+  const byYear = new Map(result.yearly.map((year) => [year.year, year]))
+  result.yearly = yearsInData.map((year) => byYear.get(year) ?? ({
+    year,
+    trades: 0,
+    wins: 0,
+    winRate: 0,
+    netPnl: 0,
+    netPnlCurrency: 0,
+    startCapital: config.capital,
+    endCapital: config.capital,
+    growthPct: 0,
+  }))
+  return result
 }
 
 function buildResult(trades: Trade[], config: BacktestConfig, qty: number): BacktestResult {

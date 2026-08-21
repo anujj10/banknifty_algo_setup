@@ -44,7 +44,7 @@ export default function Page() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
-  const [meta, setMeta] = useState<{ candles: number; label: string } | null>(null)
+  const [meta, setMeta] = useState<{ candles: number; label: string; requestedFrom: string; requestedTo: string; returnedFrom: string; returnedTo: string } | null>(null)
 
   const handleRun = async (payload: RunPayload) => {
     setLoading(true)
@@ -84,6 +84,10 @@ export default function Page() {
       setMeta({
         candles: candles.length,
         label: INDICES.find((i) => i.symbol === payload.symbol)?.label ?? payload.symbol,
+        requestedFrom: payload.from,
+        requestedTo: payload.to,
+        returnedFrom: new Date((candles[0].time + 19800) * 1000).toISOString().slice(0, 10),
+        returnedTo: new Date((candles[candles.length - 1].time + 19800) * 1000).toISOString().slice(0, 10),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.")
@@ -178,6 +182,10 @@ export default function Page() {
                   <span className="inline-flex items-center gap-1.5">
                     <CandlestickChart className="size-3.5" />
                     {meta.candles.toLocaleString()} candles processed
+                  </span>
+                  <span className={meta.requestedFrom === meta.returnedFrom && meta.requestedTo === meta.returnedTo ? "inline-flex items-center gap-1.5" : "inline-flex items-center gap-1.5 font-medium text-amber-500"}>
+                    Data returned: {meta.returnedFrom} to {meta.returnedTo}
+                    {meta.requestedFrom !== meta.returnedFrom || meta.requestedTo !== meta.returnedTo ? ` (requested ${meta.requestedFrom} to ${meta.requestedTo})` : ""}
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                     Trade side: CALL / LONG + PUT / SHORT
