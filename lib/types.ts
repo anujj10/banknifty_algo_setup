@@ -8,10 +8,13 @@ export interface Candle {
 }
 
 export interface BacktestConfig {
+  strategyType: "emaWma" | "smaVwma"
   enableLong: boolean // CALL / LONG trades
   enableShort: boolean // PUT / SHORT trades
   emaPeriod: number // 200
   wmaPeriod: number // 100
+  smaPeriod: number // 31, used by SMA/VWMA strategy
+  vwmaPeriod: number // 50, used by SMA/VWMA strategy
   initialSL: number // 40 pts
   breakevenTrigger: number // 30 pts profit -> SL to breakeven
   lockTrigger: number // 40 pts profit -> lock profit + start trailing

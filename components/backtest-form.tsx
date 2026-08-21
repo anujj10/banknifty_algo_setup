@@ -17,10 +17,13 @@ export interface RunPayload {
 }
 
 export const DEFAULT_CONFIG: BacktestConfig = {
+  strategyType: "emaWma",
   enableLong: true,
   enableShort: true,
   emaPeriod: 200,
   wmaPeriod: 100,
+  smaPeriod: 31,
+  vwmaPeriod: 50,
   initialSL: 39,
   breakevenTrigger: 20,
   lockTrigger: 29,
@@ -152,6 +155,23 @@ export function BacktestForm({
 
   const setCfg = (patch: Partial<BacktestConfig>) =>
     setConfig((c) => ({ ...c, ...patch }))
+
+  const selectStrategy = (strategyType: BacktestConfig["strategyType"]) => {
+    if (strategyType === "smaVwma") {
+      setConfig((c) => ({
+        ...c,
+        strategyType,
+        emaPeriod: 200,
+        smaPeriod: 31,
+        vwmaPeriod: 50,
+        initialSL: 20,
+        breakevenTrigger: 10,
+        trailGap: 5,
+      }))
+      return
+    }
+    setCfg({ strategyType })
+  }
 
   const setNoTradeWindow = (
     index: number,
@@ -290,6 +310,17 @@ export function BacktestForm({
       {/* Strategy params */}
       <section className="flex flex-col gap-3">
         <SectionTitle icon={SlidersHorizontal}>Strategy Parameters</SectionTitle>
+        <Field label="Strategy">
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => selectStrategy("emaWma")} className={cn("min-h-12 rounded-md border px-2 text-left text-xs font-medium transition", config.strategyType === "emaWma" ? "border-primary bg-primary/15 text-primary" : "border-border bg-input/30 text-muted-foreground hover:text-foreground")}>
+              EMA 200 + WMA crossover
+            </button>
+            <button type="button" onClick={() => selectStrategy("smaVwma")} className={cn("min-h-12 rounded-md border px-2 text-left text-xs font-medium transition", config.strategyType === "smaVwma" ? "border-primary bg-primary/15 text-primary" : "border-border bg-input/30 text-muted-foreground hover:text-foreground")}>
+              EMA 200 + SMA/VWMA crossover
+            </button>
+          </div>
+        </Field>
+        {config.strategyType === "smaVwma" && <p className="rounded-md bg-primary/10 p-3 text-xs leading-5 text-muted-foreground">CALL: price above EMA 200 and SMA 31 crosses above VWMA 50. PUT: price below EMA 200 and SMA 31 crosses below VWMA 50. Initial SL 20 pts; at +10 the stop moves to breakeven and trails 5 pts behind the best move.</p>}
         <div className="grid grid-cols-2 gap-3">
           <Field label="CALL / LONG trades">
             <button
@@ -324,30 +355,29 @@ export function BacktestForm({
           <Field label="EMA Period (trend)">
             <NumberInput value={config.emaPeriod} onChange={(n) => setCfg({ emaPeriod: n })} min={1} />
           </Field>
-          <Field label="WMA Period (signal)">
-            <NumberInput value={config.wmaPeriod} onChange={(n) => setCfg({ wmaPeriod: n })} min={1} />
-          </Field>
+          {config.strategyType === "emaWma" ? <Field label="WMA Period (signal)"><NumberInput value={config.wmaPeriod} onChange={(n) => setCfg({ wmaPeriod: n })} min={1} /></Field> : <Field label="SMA Period (signal)"><NumberInput value={config.smaPeriod} onChange={(n) => setCfg({ smaPeriod: n })} min={1} /></Field>}
+          {config.strategyType === "smaVwma" && <Field label="VWMA Period (signal)"><NumberInput value={config.vwmaPeriod} onChange={(n) => setCfg({ vwmaPeriod: n })} min={1} /></Field>}
           <Field label="Initial SL (pts)">
             <NumberInput value={config.initialSL} onChange={(n) => setCfg({ initialSL: n })} min={1} />
           </Field>
           <Field label="Breakeven at (pts)">
             <NumberInput value={config.breakevenTrigger} onChange={(n) => setCfg({ breakevenTrigger: n })} min={1} />
           </Field>
-          <Field label="Lock trigger (pts)">
+          {config.strategyType === "emaWma" && <Field label="Lock trigger (pts)">
             <NumberInput value={config.lockTrigger} onChange={(n) => setCfg({ lockTrigger: n })} min={1} />
-          </Field>
-          <Field label="Locked profit (pts)">
+          </Field>}
+          {config.strategyType === "emaWma" && <Field label="Locked profit (pts)">
             <NumberInput value={config.lockAmount} onChange={(n) => setCfg({ lockAmount: n })} min={1} />
-          </Field>
+          </Field>}
           <Field label="Trail gap (pts)">
             <NumberInput value={config.trailGap} onChange={(n) => setCfg({ trailGap: n })} min={1} />
           </Field>
-          <Field label="Slope lookback (bars)">
+          {config.strategyType === "emaWma" && <Field label="Slope lookback (bars)">
             <NumberInput value={config.slopeLookback} onChange={(n) => setCfg({ slopeLookback: n })} min={1} />
-          </Field>
-          <Field label="Slope threshold (pts)" hint="Min downward WMA slope to allow entry">
+          </Field>}
+          {config.strategyType === "emaWma" && <Field label="Slope threshold (pts)" hint="Min downward WMA slope to allow entry">
             <NumberInput value={config.slopeThreshold} onChange={(n) => setCfg({ slopeThreshold: n })} min={0} step={0.5} />
-          </Field>
+          </Field>}
           <Field label="Intraday square-off">
             <button
               type="button"

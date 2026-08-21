@@ -131,3 +131,32 @@ export function wma(values: number[], period: number): (number | null)[] {
   }
   return out
 }
+
+export function sma(values: number[], period: number): (number | null)[] {
+  const out: (number | null)[] = new Array(values.length).fill(null)
+  let sum = 0
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i]
+    if (i >= period) sum -= values[i - period]
+    if (i >= period - 1) out[i] = sum / period
+  }
+  return out
+}
+
+export function vwma(bars: HLC[], period: number): (number | null)[] {
+  const out: (number | null)[] = new Array(bars.length).fill(null)
+  let priceVolume = 0
+  let volume = 0
+  for (let i = 0; i < bars.length; i++) {
+    const currentVolume = Math.max(0, Number((bars[i] as HLC & { volume?: number }).volume ?? 0))
+    priceVolume += bars[i].close * currentVolume
+    volume += currentVolume
+    if (i >= period) {
+      const oldVolume = Math.max(0, Number((bars[i - period] as HLC & { volume?: number }).volume ?? 0))
+      priceVolume -= bars[i - period].close * oldVolume
+      volume -= oldVolume
+    }
+    if (i >= period - 1 && volume > 0) out[i] = priceVolume / volume
+  }
+  return out
+}

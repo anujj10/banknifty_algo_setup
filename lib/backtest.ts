@@ -1,5 +1,5 @@
 import type { BacktestConfig, BacktestResult, Candle, MonthlyStat, RiskMetrics, Trade, YearlyStat } from "./types"
-import { adx, atr, ema, wma } from "./indicators"
+import { adx, atr, ema, sma, vwma, wma } from "./indicators"
 
 // Returns the IST day-of-year key for a candle so we can detect day changes
 // for intraday square-off. Times from Fyers are epoch seconds.
@@ -77,6 +77,8 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
   const closes = candles.map((c) => c.close)
   const emaArr = ema(closes, config.emaPeriod)
   const wmaArr = wma(closes, config.wmaPeriod)
+  const smaArr = config.strategyType === "smaVwma" ? sma(closes, config.smaPeriod) : null
+  const vwmaArr = config.strategyType === "smaVwma" ? vwma(candles, config.vwmaPeriod) : null
   const atrArr = config.useAtrFilter ? atr(candles, config.atrPeriod) : null
   const adxArr = config.useAdxFilter ? adx(candles, config.adxPeriod) : null
 
@@ -193,6 +195,8 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
     const monthState = getMonthlyState(c.time)
     const emaVal = emaArr[i]
     const wmaVal = wmaArr[i]
+    const smaVal = smaArr?.[i] ?? null
+    const vwmaVal = vwmaArr?.[i] ?? null
     const prevWma = wmaArr[i - config.slopeLookback]
     const prevClose = i > 0 ? closes[i - 1] : null
     const prevWmaBar = i > 0 ? wmaArr[i - 1] : null
@@ -214,7 +218,17 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
           ? open.entryPrice - open.bestPrice
           : open.bestPrice - open.entryPrice
 
-        if (profit >= config.lockTrigger) {
+        if (config.strategyType === "smaVwma" && profit >= config.breakevenTrigger) {
+          // At +10 move to breakeven; thereafter trail 5 points from the best price.
+          open.stage = "trailing"
+          if (open.side === "SHORT") {
+            const target = Math.min(open.entryPrice, open.bestPrice + config.trailGap)
+            if (target < open.sl) open.sl = target
+          } else {
+            const target = Math.max(open.entryPrice, open.bestPrice - config.trailGap)
+            if (target > open.sl) open.sl = target
+          }
+        } else if (profit >= config.lockTrigger) {
           open.stage = "trailing"
           if (open.side === "SHORT") {
             const trailingSL = open.bestPrice + config.trailGap
@@ -251,16 +265,17 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
     if (
       !open &&
       emaVal != null &&
-      wmaVal != null &&
-      prevWma != null &&
+      (config.strategyType === "smaVwma" ? smaVal != null && vwmaVal != null : wmaVal != null && prevWma != null) &&
       prevClose != null &&
       prevWmaBar != null
     ) {
       const shortTrend = c.close < emaVal
       const longTrend = c.close > emaVal
-      const crossedBelow = prevClose >= prevWmaBar && c.close < wmaVal
-      const crossedAbove = prevClose <= prevWmaBar && c.close > wmaVal
-      const slope = wmaVal - prevWma
+      const signalWma = wmaVal ?? 0
+      const priorSlopeWma = prevWma ?? 0
+      const crossedBelow = prevClose >= prevWmaBar && c.close < signalWma
+      const crossedAbove = prevClose <= prevWmaBar && c.close > signalWma
+      const slope = signalWma - priorSlopeWma
       const slopeDown = slope <= -config.slopeThreshold
       const slopeUp = slope >= config.slopeThreshold
 
@@ -297,8 +312,16 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
 
       const beforeCutoff = istMinutes(c.time) < TRADE_CUTOFF_MINUTES
 
-      const shortEntry = config.enableShort && shortTrend && crossedBelow && slopeDown
-      const longEntry = config.enableLong && longTrend && crossedAbove && slopeUp
+      const prevSma = smaArr?.[i - 1] ?? null
+      const prevVwma = vwmaArr?.[i - 1] ?? null
+      const smaCrossedAbove = prevSma != null && prevVwma != null && prevSma <= prevVwma && smaVal! > vwmaVal!
+      const smaCrossedBelow = prevSma != null && prevVwma != null && prevSma >= prevVwma && smaVal! < vwmaVal!
+      const shortEntry = config.strategyType === "smaVwma"
+        ? config.enableShort && shortTrend && smaCrossedBelow
+        : config.enableShort && shortTrend && crossedBelow && slopeDown
+      const longEntry = config.strategyType === "smaVwma"
+        ? config.enableLong && longTrend && smaCrossedAbove
+        : config.enableLong && longTrend && crossedAbove && slopeUp
 
       if (
         (evaluationStartTime == null || c.time >= evaluationStartTime) &&
