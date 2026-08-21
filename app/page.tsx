@@ -44,7 +44,7 @@ export default function Page() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
-  const [meta, setMeta] = useState<{ candles: number; label: string; requestedFrom: string; requestedTo: string; returnedFrom: string; returnedTo: string } | null>(null)
+  const [meta, setMeta] = useState<{ candles: number; label: string; requestedFrom: string; requestedTo: string; returnedFrom: string; returnedTo: string; strategyType: string; firstPositiveVolume: string | null; volumeCoveragePct: number } | null>(null)
 
   const handleRun = async (payload: RunPayload) => {
     setLoading(true)
@@ -88,6 +88,9 @@ export default function Page() {
         requestedTo: payload.to,
         returnedFrom: new Date((candles[0].time + 19800) * 1000).toISOString().slice(0, 10),
         returnedTo: new Date((candles[candles.length - 1].time + 19800) * 1000).toISOString().slice(0, 10),
+        strategyType: payload.config.strategyType,
+        firstPositiveVolume: candles.find((c) => c.volume > 0) ? new Date(((candles.find((c) => c.volume > 0)!.time) + 19800) * 1000).toISOString().slice(0, 10) : null,
+        volumeCoveragePct: candles.length ? (candles.filter((c) => c.volume > 0).length / candles.length) * 100 : 0,
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.")
@@ -187,6 +190,9 @@ export default function Page() {
                     Data returned: {meta.returnedFrom} to {meta.returnedTo}
                     {meta.requestedFrom !== meta.returnedFrom || meta.requestedTo !== meta.returnedTo ? ` (requested ${meta.requestedFrom} to ${meta.requestedTo})` : ""}
                   </span>
+                  {meta.strategyType === "smaVwma" && <span className={meta.firstPositiveVolume ? "inline-flex items-center gap-1.5" : "inline-flex items-center gap-1.5 font-medium text-destructive"}>
+                    VWMA volume: {meta.volumeCoveragePct.toFixed(1)}% usable{meta.firstPositiveVolume ? ` · first usable candle ${meta.firstPositiveVolume}` : " · no usable volume returned"}
+                  </span>}
                   <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                     Trade side: CALL / LONG + PUT / SHORT
                   </span>
