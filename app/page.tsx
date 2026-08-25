@@ -89,7 +89,7 @@ export default function Page() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
-  const [meta, setMeta] = useState<{ candles: number; label: string; requestedFrom: string; requestedTo: string; returnedFrom: string; returnedTo: string; strategyType: string; firstPositiveVolume: string | null; volumeCoveragePct: number; yearCoverage: YearCoverage[] } | null>(null)
+  const [meta, setMeta] = useState<{ candles: number; label: string; requestedFrom: string; requestedTo: string; returnedFrom: string; returnedTo: string; strategyType: string; yearCoverage: YearCoverage[] } | null>(null)
 
   const handleRun = async (payload: RunPayload) => {
     setLoading(true)
@@ -134,8 +134,6 @@ export default function Page() {
         returnedFrom: new Date((candles[0].time + 19800) * 1000).toISOString().slice(0, 10),
         returnedTo: new Date((candles[candles.length - 1].time + 19800) * 1000).toISOString().slice(0, 10),
         strategyType: payload.config.strategyType,
-        firstPositiveVolume: candles.find((c) => c.volume > 0) ? new Date(((candles.find((c) => c.volume > 0)!.time) + 19800) * 1000).toISOString().slice(0, 10) : null,
-        volumeCoveragePct: candles.length ? (candles.filter((c) => c.volume > 0).length / candles.length) * 100 : 0,
         yearCoverage: yearCoverage(candles),
       })
     } catch (err) {
@@ -236,9 +234,6 @@ export default function Page() {
                     Data returned: {meta.returnedFrom} to {meta.returnedTo}
                     {meta.requestedFrom !== meta.returnedFrom || meta.requestedTo !== meta.returnedTo ? ` (requested ${meta.requestedFrom} to ${meta.requestedTo})` : ""}
                   </span>
-                  {meta.strategyType === "smaVwma" && <span className={meta.firstPositiveVolume ? "inline-flex items-center gap-1.5" : "inline-flex items-center gap-1.5 font-medium text-amber-500"}>
-                    VWMA volume: {meta.volumeCoveragePct.toFixed(1)}% usable{meta.volumeCoveragePct < 100 ? " · all-zero 50-bar windows use WMA(50) fallback" : ""}{meta.firstPositiveVolume ? ` · first usable candle ${meta.firstPositiveVolume}` : " · Fyers returned no volume; WMA(50) fallback used"}
-                  </span>}
                   <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                     Trade side: CALL / LONG + PUT / SHORT
                   </span>
@@ -271,7 +266,7 @@ function EmptyState() {
   const rules = [
     "Trade side: CALL / LONG and PUT / SHORT, controlled by the strategy toggles.",
     "EMA/WMA: CALL above EMA 200 on a WMA cross with positive slope; PUT below EMA 200 on a WMA cross with negative slope.",
-    "SMA/VWMA: price crosses SMA 31 while SMA 31 confirms above/below VWMA 50, in the EMA 200 trend direction.",
+    "SMA/WMA: price crosses SMA 31 while SMA 31 confirms above/below WMA 50, in the EMA 200 trend direction.",
     "Both sides use the same configurable stop, breakeven, lock, and trailing rules.",
   ]
   return (

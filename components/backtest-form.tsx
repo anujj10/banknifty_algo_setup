@@ -23,7 +23,7 @@ export const DEFAULT_CONFIG: BacktestConfig = {
   emaPeriod: 200,
   wmaPeriod: 100,
   smaPeriod: 31,
-  vwmaPeriod: 50,
+  signalWmaPeriod: 50,
   initialSL: 39,
   breakevenTrigger: 20,
   lockTrigger: 29,
@@ -157,13 +157,13 @@ export function BacktestForm({
     setConfig((c) => ({ ...c, ...patch }))
 
   const selectStrategy = (strategyType: BacktestConfig["strategyType"]) => {
-    if (strategyType === "smaVwma") {
+    if (strategyType === "smaWma") {
       setConfig((c) => ({
         ...c,
         strategyType,
         emaPeriod: 200,
         smaPeriod: 31,
-        vwmaPeriod: 50,
+        signalWmaPeriod: 50,
         initialSL: 20,
         breakevenTrigger: 10,
         trailGap: 5,
@@ -315,12 +315,12 @@ export function BacktestForm({
             <button type="button" onClick={() => selectStrategy("emaWma")} className={cn("min-h-12 rounded-md border px-2 text-left text-xs font-medium transition", config.strategyType === "emaWma" ? "border-primary bg-primary/15 text-primary" : "border-border bg-input/30 text-muted-foreground hover:text-foreground")}>
               EMA 200 + WMA crossover
             </button>
-            <button type="button" onClick={() => selectStrategy("smaVwma")} className={cn("min-h-12 rounded-md border px-2 text-left text-xs font-medium transition", config.strategyType === "smaVwma" ? "border-primary bg-primary/15 text-primary" : "border-border bg-input/30 text-muted-foreground hover:text-foreground")}>
-              EMA 200 + SMA/VWMA crossover
+            <button type="button" onClick={() => selectStrategy("smaWma")} className={cn("min-h-12 rounded-md border px-2 text-left text-xs font-medium transition", config.strategyType === "smaWma" ? "border-primary bg-primary/15 text-primary" : "border-border bg-input/30 text-muted-foreground hover:text-foreground")}>
+              EMA 200 + SMA/WMA crossover
             </button>
           </div>
         </Field>
-        {config.strategyType === "smaVwma" && <p className="rounded-md bg-primary/10 p-3 text-xs leading-5 text-muted-foreground">CALL: price above EMA 200 and SMA 31 crosses above VWMA 50. PUT: price below EMA 200 and SMA 31 crosses below VWMA 50. Initial SL 20 pts; at +10 the stop moves to breakeven and trails 5 pts behind the best move.</p>}
+        {config.strategyType === "smaWma" && <p className="rounded-md bg-primary/10 p-3 text-xs leading-5 text-muted-foreground">CALL: price above EMA 200, price crosses above SMA 31, and SMA 31 is above WMA 50. PUT: price below EMA 200, price crosses below SMA 31, and SMA 31 is below WMA 50. This version never uses volume. Initial SL 20 pts; at +10 the stop moves to breakeven and trails 5 pts behind the best move.</p>}
         <div className="grid grid-cols-2 gap-3">
           <Field label="CALL / LONG trades">
             <button
@@ -356,7 +356,7 @@ export function BacktestForm({
             <NumberInput value={config.emaPeriod} onChange={(n) => setCfg({ emaPeriod: n })} min={1} />
           </Field>
           {config.strategyType === "emaWma" ? <Field label="WMA Period (signal)"><NumberInput value={config.wmaPeriod} onChange={(n) => setCfg({ wmaPeriod: n })} min={1} /></Field> : <Field label="SMA Period (signal)"><NumberInput value={config.smaPeriod} onChange={(n) => setCfg({ smaPeriod: n })} min={1} /></Field>}
-          {config.strategyType === "smaVwma" && <Field label="VWMA Period (signal)"><NumberInput value={config.vwmaPeriod} onChange={(n) => setCfg({ vwmaPeriod: n })} min={1} /></Field>}
+          {config.strategyType === "smaWma" && <Field label="WMA Period (confirmation)"><NumberInput value={config.signalWmaPeriod} onChange={(n) => setCfg({ signalWmaPeriod: n })} min={1} /></Field>}
           <Field label="Initial SL (pts)">
             <NumberInput value={config.initialSL} onChange={(n) => setCfg({ initialSL: n })} min={1} />
           </Field>

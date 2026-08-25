@@ -1,5 +1,5 @@
 import type { BacktestConfig, BacktestResult, Candle, MonthlyStat, RiskMetrics, Trade, YearlyStat } from "./types"
-import { adx, atr, ema, sma, vwma, wma } from "./indicators"
+import { adx, atr, ema, sma, wma } from "./indicators"
 
 // Returns the IST day-of-year key for a candle so we can detect day changes
 // for intraday square-off. Times from Fyers are epoch seconds.
@@ -77,8 +77,8 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
   const closes = candles.map((c) => c.close)
   const emaArr = ema(closes, config.emaPeriod)
   const wmaArr = wma(closes, config.wmaPeriod)
-  const smaArr = config.strategyType === "smaVwma" ? sma(closes, config.smaPeriod) : null
-  const vwmaArr = config.strategyType === "smaVwma" ? vwma(candles, config.vwmaPeriod) : null
+  const smaArr = config.strategyType === "smaWma" ? sma(closes, config.smaPeriod) : null
+  const signalWmaArr = config.strategyType === "smaWma" ? wma(closes, config.signalWmaPeriod) : null
   const atrArr = config.useAtrFilter ? atr(candles, config.atrPeriod) : null
   const adxArr = config.useAdxFilter ? adx(candles, config.adxPeriod) : null
 
@@ -196,7 +196,7 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
     const emaVal = emaArr[i]
     const wmaVal = wmaArr[i]
     const smaVal = smaArr?.[i] ?? null
-    const vwmaVal = vwmaArr?.[i] ?? null
+    const signalWmaVal = signalWmaArr?.[i] ?? null
     const prevWma = wmaArr[i - config.slopeLookback]
     const prevClose = i > 0 ? closes[i - 1] : null
     const prevWmaBar = i > 0 ? wmaArr[i - 1] : null
@@ -218,7 +218,7 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
           ? open.entryPrice - open.bestPrice
           : open.bestPrice - open.entryPrice
 
-        if (config.strategyType === "smaVwma" && profit >= config.breakevenTrigger) {
+        if (config.strategyType === "smaWma" && profit >= config.breakevenTrigger) {
           // At +10 move to breakeven; thereafter trail 5 points from the best price.
           open.stage = "trailing"
           if (open.side === "SHORT") {
@@ -265,7 +265,7 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
     if (
       !open &&
       emaVal != null &&
-      (config.strategyType === "smaVwma" ? smaVal != null && vwmaVal != null : wmaVal != null && prevWma != null) &&
+      (config.strategyType === "smaWma" ? smaVal != null && signalWmaVal != null : wmaVal != null && prevWma != null) &&
       prevClose != null &&
       prevWmaBar != null
     ) {
@@ -313,14 +313,19 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
       const beforeCutoff = istMinutes(c.time) < TRADE_CUTOFF_MINUTES
 
       const prevSma = smaArr?.[i - 1] ?? null
-      const prevVwma = vwmaArr?.[i - 1] ?? null
-      const smaCrossedAbove = prevSma != null && prevVwma != null && prevSma <= prevVwma && smaVal! > vwmaVal!
-      const smaCrossedBelow = prevSma != null && prevVwma != null && prevSma >= prevVwma && smaVal! < vwmaVal!
-      const shortEntry = config.strategyType === "smaVwma"
-        ? config.enableShort && shortTrend && smaCrossedBelow
+      // SMA/WMA strategy: price crosses SMA(31), with SMA(31) already on
+      // the correct side of WMA(50). The prior implementation instead
+      // required SMA(31) itself to cross WMA(50), which is a much rarer,
+      // different signal and was the reason older years showed no trades.
+      const priceCrossedAboveSma = prevSma != null && prevClose <= prevSma && c.close > smaVal!
+      const priceCrossedBelowSma = prevSma != null && prevClose >= prevSma && c.close < smaVal!
+      const smaAboveSignalWma = smaVal! > signalWmaVal!
+      const smaBelowSignalWma = smaVal! < signalWmaVal!
+      const shortEntry = config.strategyType === "smaWma"
+        ? config.enableShort && shortTrend && priceCrossedBelowSma && smaBelowSignalWma
         : config.enableShort && shortTrend && crossedBelow && slopeDown
-      const longEntry = config.strategyType === "smaVwma"
-        ? config.enableLong && longTrend && smaCrossedAbove
+      const longEntry = config.strategyType === "smaWma"
+        ? config.enableLong && longTrend && priceCrossedAboveSma && smaAboveSignalWma
         : config.enableLong && longTrend && crossedAbove && slopeUp
 
       if (
