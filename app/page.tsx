@@ -14,6 +14,51 @@ import { runBacktest } from "@/lib/backtest"
 import { INDICES } from "@/lib/format"
 import type { BacktestResult, Candle, MonthlyStat } from "@/lib/types"
 
+type YearCoverage = {
+  year: number
+  candles: number
+  tradingDays: number
+  averageBarsPerDay: number
+  fullIntradayDays: number
+}
+
+function istDateAndMinutes(time: number) {
+  const date = new Date((time + 19800) * 1000)
+  return {
+    date: date.toISOString().slice(0, 10),
+    year: date.getUTCFullYear(),
+    minutes: date.getUTCHours() * 60 + date.getUTCMinutes(),
+  }
+}
+
+function yearCoverage(candles: Candle[]): YearCoverage[] {
+  const byYear = new Map<number, Map<string, number[]>>()
+  for (const candle of candles) {
+    const { date, year, minutes } = istDateAndMinutes(candle.time)
+    const days = byYear.get(year) ?? new Map<string, number[]>()
+    const bars = days.get(date) ?? []
+    bars.push(minutes)
+    days.set(date, bars)
+    byYear.set(year, days)
+  }
+
+  return [...byYear.entries()].map(([year, days]) => {
+    const candlesInYear = [...days.values()].reduce((sum, bars) => sum + bars.length, 0)
+    // At least 20 bars between 09:15–15:30 is enough to identify a genuine
+    // intraday day for any of the supported 1/5/15 minute resolutions.
+    const fullIntradayDays = [...days.values()].filter((bars) =>
+      bars.filter((minutes) => minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30).length >= 20,
+    ).length
+    return {
+      year,
+      candles: candlesInYear,
+      tradingDays: days.size,
+      averageBarsPerDay: days.size ? candlesInYear / days.size : 0,
+      fullIntradayDays,
+    }
+  }).sort((a, b) => a.year - b.year)
+}
+
 function mergeMonthlyNoLockComparison(actual: MonthlyStat[], noLock: MonthlyStat[]): MonthlyStat[] {
   const actualByMonth = new Map(actual.map((m) => [m.label, m]))
   const noLockByMonth = new Map(noLock.map((m) => [m.label, m]))
@@ -44,7 +89,7 @@ export default function Page() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
-  const [meta, setMeta] = useState<{ candles: number; label: string; requestedFrom: string; requestedTo: string; returnedFrom: string; returnedTo: string; strategyType: string; firstPositiveVolume: string | null; volumeCoveragePct: number } | null>(null)
+  const [meta, setMeta] = useState<{ candles: number; label: string; requestedFrom: string; requestedTo: string; returnedFrom: string; returnedTo: string; strategyType: string; firstPositiveVolume: string | null; volumeCoveragePct: number; yearCoverage: YearCoverage[] } | null>(null)
 
   const handleRun = async (payload: RunPayload) => {
     setLoading(true)
@@ -91,6 +136,7 @@ export default function Page() {
         strategyType: payload.config.strategyType,
         firstPositiveVolume: candles.find((c) => c.volume > 0) ? new Date(((candles.find((c) => c.volume > 0)!.time) + 19800) * 1000).toISOString().slice(0, 10) : null,
         volumeCoveragePct: candles.length ? (candles.filter((c) => c.volume > 0).length / candles.length) * 100 : 0,
+        yearCoverage: yearCoverage(candles),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.")
@@ -196,6 +242,16 @@ export default function Page() {
                   <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                     Trade side: CALL / LONG + PUT / SHORT
                   </span>
+                </div>
+              )}
+              {meta && (
+                <div className="rounded-lg border border-border bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">Historical data audit: </span>
+                  {meta.yearCoverage.map((year) => (
+                    <span key={year.year} className={year.fullIntradayDays === 0 ? "mr-3 font-medium text-destructive" : "mr-3"}>
+                      {year.year}: {year.tradingDays} days, {year.candles.toLocaleString()} bars, {year.averageBarsPerDay.toFixed(0)} bars/day{year.fullIntradayDays === 0 ? " — no usable intraday sessions" : ""}
+                    </span>
+                  ))}
                 </div>
               )}
               <StatCards result={result} />

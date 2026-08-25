@@ -20,14 +20,17 @@ function describeError(err: unknown): string {
 
 function addDays(date: Date, days: number): Date {
   const d = new Date(date)
-  d.setDate(d.getDate() + days)
+  d.setUTCDate(d.getUTCDate() + days)
   return d
 }
 
 function fmt(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, "0")
-  const d = String(date.getDate()).padStart(2, "0")
+  // Date-only inputs are parsed as midnight UTC. Using local getters on a
+  // Vercel worker in a western timezone turns e.g. 2022-01-01 into 2021-12-31.
+  // Keep every historical request in one explicit UTC calendar.
+  const y = date.getUTCFullYear()
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0")
+  const d = String(date.getUTCDate()).padStart(2, "0")
   return `${y}-${m}-${d}`
 }
 
@@ -186,8 +189,8 @@ export async function POST(req: Request) {
     }
 
     const authToken = `${appId}:${accessToken}`
-    const startDate = new Date(from)
-    const endDate = new Date(to)
+    const startDate = new Date(`${from}T00:00:00.000Z`)
+    const endDate = new Date(`${to}T00:00:00.000Z`)
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
       return NextResponse.json({ error: "Invalid date range." }, { status: 400 })
     }
@@ -195,8 +198,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "'From' date must be before 'To' date." }, { status: 400 })
     }
 
-    // Intraday history is limited to ~100 days per request, so chunk the range.
-    const chunkDays = 90
+    // Keep 1-minute requests below the provider's candle cap. A smaller chunk
+    // means the provider cannot silently truncate an older interval while
+    // responding with an otherwise successful request.
+    const chunkDays = resolution === "1" ? 30 : 90
     const all: Candle[] = []
     const seen = new Set<number>()
     let cursor = new Date(startDate)
