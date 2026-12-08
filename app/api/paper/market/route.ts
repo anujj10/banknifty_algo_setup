@@ -22,12 +22,15 @@ export async function GET(request: NextRequest) {
     const complete = new Date(Math.floor(now.getTime() / 60_000) * 60_000 - 60_000)
     const from = new Date(complete.getTime() - 5 * 24 * 60 * 60_000)
     const date = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-    const candles = await Promise.all(Object.entries(instruments).map(async ([key, symbol]) => {
+    const requested = request.nextUrl.searchParams.get("index")
+    const selected = Object.entries(instruments).filter(([key]) => !requested || requested === key)
+    if (!selected.length) return NextResponse.json({ error: "Unknown index." }, { status: 400 })
+    const candles = await Promise.all(selected.map(async ([key, symbol]) => {
       const params = new URLSearchParams({ symbol, resolution: "1", date_format: "1", range_from: date(from), range_to: date(complete), cont_flag: "1" })
       const response = await fetch(`https://api-t1.fyers.in/data/history?${params}`, { headers: { Authorization: auth }, cache: "no-store" })
       const data = await response.json() as { s?: string; message?: string; candles?: CandleRow[] }
       if (!response.ok || data.s !== "ok") throw new Error(`${key}: ${data.message || `FYERS returned ${response.status}`}`)
-      return [key, (data.candles ?? []).map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume }))] as const
+      return [key, (data.candles ?? []).filter(([time]) => time <= complete.getTime() / 1000).map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume }))] as const
     }))
 
     const symbols = (request.nextUrl.searchParams.get("symbols") ?? "").split(",").filter(Boolean).slice(0, 3)

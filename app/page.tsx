@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Activity, AlertCircle, CandlestickChart, TrendingDown } from "lucide-react"
 import { BacktestForm, type RunPayload } from "@/components/backtest-form"
 import { EquityChart } from "@/components/equity-chart"
@@ -76,6 +77,7 @@ export default function Page() {
           <div>
             <h1 className="text-lg font-semibold tracking-tight text-balance">Bank Nifty EMA 200 / WMA 100 Backtest</h1>
             <p className="text-xs text-muted-foreground">ATM option premium P&amp;L using Fyers historical candles</p>
+            <Link href="/paper" className="mt-2 inline-block text-sm text-primary underline">Live Bank Nifty paper trading</Link>
           </div>
         </div>
       </header>

@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get("state") || ""
   const expected = request.cookies.get(FYERS_STATE_COOKIE)?.value || ""
   if (!code || !state || !expected || !isSameState(state, expected)) {
-    return NextResponse.redirect(new URL("/?fyers=login_failed", request.url))
+    return NextResponse.redirect(new URL("/paper?fyers=login_failed", request.url))
   }
   const appId = process.env.FYERS_APP_ID || ""
   const appSecret = process.env.FYERS_APP_SECRET || ""
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
       throw new Error(result.message || "Fyers did not return an access token.")
     }
     const expiresAt = nextTokenExpiry()
-    const response = NextResponse.redirect(new URL("/?fyers=connected", request.url))
+    const response = NextResponse.redirect(new URL("/paper?fyers=connected", request.url))
     response.cookies.set(FYERS_SESSION_COOKIE, encryptSession(result.access_token, expiresAt), {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/",
       expires: new Date(expiresAt), maxAge: Math.max(1, Math.floor((expiresAt - Date.now()) / 1000)),
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     response.cookies.set(FYERS_STATE_COOKIE, "", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 0 })
     return response
   } catch (error) {
-    const response = NextResponse.redirect(new URL("/?fyers=login_failed", request.url))
+    const response = NextResponse.redirect(new URL("/paper?fyers=login_failed", request.url))
     response.cookies.set(FYERS_STATE_COOKIE, "", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 0 })
     return response
   }
