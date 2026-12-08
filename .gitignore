@@ -37,3 +37,7 @@ algo_bot/kotak.env
 algo_bot/runtime.ui.json
 algo_bot/*.log
 algo_bot/state.json
+algo_bot/fyers-live.local.json
+algo_bot/fyers-live-state.json
+algo_bot/fyers-token.json
+algo_bot/fyers-live.runtime.json

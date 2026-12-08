@@ -12,6 +12,7 @@ import { RobustnessAnalysisV2 } from "@/components/robustness-analysis-v2"
 import { RobustnessConditions } from "@/components/robustness-conditions"
 import { runBacktest } from "@/lib/backtest"
 import { INDICES } from "@/lib/format"
+import { ForwardPaperDesk } from "@/components/forward-paper-desk"
 import type { BacktestResult, Candle, MonthlyStat } from "@/lib/types"
 
 type YearCoverage = {
@@ -85,7 +86,7 @@ function mergeMonthlyNoLockComparison(actual: MonthlyStat[], noLock: MonthlyStat
 }
 
 export default function Page() {
-  const [view, setView] = useState<"live" | "backtest" | "robustness">("live")
+  const [view, setView] = useState<"live" | "paper" | "backtest" | "robustness">("live")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
@@ -179,6 +180,13 @@ export default function Page() {
             </button>
             <button
               type="button"
+              onClick={() => setView("paper")}
+              className={`h-9 px-4 text-sm font-semibold transition ${view === "paper" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              Live Paper Test
+            </button>
+            <button
+              type="button"
               onClick={() => setView("robustness")}
               className={`h-9 px-4 text-sm font-semibold transition ${view === "robustness" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
@@ -192,6 +200,8 @@ export default function Page() {
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
           <BotDashboardSwitch />
         </div>
+      ) : view === "paper" ? (
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6"><ForwardPaperDesk /></div>
       ) : view === "robustness" ? (
         <>
           <RobustnessAnalysisV2 />

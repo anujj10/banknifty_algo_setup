@@ -25,7 +25,7 @@ export function fmtDateTime(epochSeconds: number): string {
 
 export const INDICES = [
   { label: "Nifty 50", symbol: "NSE:NIFTY50-INDEX", lotSize: 75 },
-  { label: "Bank Nifty", symbol: "NSE:NIFTYBANK-INDEX", lotSize: 35 },
+  { label: "Bank Nifty", symbol: "NSE:NIFTYBANK-INDEX", lotSize: 30 },
 ] as const
 
 export const RESOLUTIONS = [

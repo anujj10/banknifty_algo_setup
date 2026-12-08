@@ -145,6 +145,7 @@ export function sma(values: number[], period: number): (number | null)[] {
 
 export function vwma(bars: HLC[], period: number): (number | null)[] {
   const out: (number | null)[] = new Array(bars.length).fill(null)
+  if (period < 1 || bars.length < period) return out
   let priceVolume = 0
   let volume = 0
   for (let i = 0; i < bars.length; i++) {
@@ -156,7 +157,20 @@ export function vwma(bars: HLC[], period: number): (number | null)[] {
       priceVolume -= bars[i - period].close * oldVolume
       volume -= oldVolume
     }
-    if (i >= period - 1 && volume > 0) out[i] = priceVolume / volume
+    if (i < period - 1) continue
+
+    // Fyers' index history contains zero volume for some older periods.
+    // A strict VWMA would be undefined for an all-zero window and previously
+    // blocked every trade in those years. Use a price-only WMA fallback, as
+    // configured for this strategy, until usable volume becomes available.
+    if (volume > 0) {
+      out[i] = priceVolume / volume
+    } else {
+      const denominator = (period * (period + 1)) / 2
+      let weightedSum = 0
+      for (let offset = 0; offset < period; offset++) weightedSum += bars[i - offset].close * (period - offset)
+      out[i] = weightedSum / denominator
+    }
   }
   return out
 }

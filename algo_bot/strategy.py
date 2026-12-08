@@ -148,7 +148,7 @@ class EmaWmaStrategy:
                 pos.stage = "trailing"
                 pos.stop_index_price = max(
                     pos.stop_index_price,
-                    min(pos.entry_index_price + self.config.lock_amount, pos.best_index_price - self.config.trail_gap),
+                    max(pos.entry_index_price + self.config.lock_amount, pos.best_index_price - self.config.trail_gap),
                 )
             elif profit >= self.config.breakeven_trigger:
                 pos.stage = "breakeven"
@@ -160,7 +160,7 @@ class EmaWmaStrategy:
                 pos.stage = "trailing"
                 pos.stop_index_price = min(
                     pos.stop_index_price,
-                    max(pos.entry_index_price - self.config.lock_amount, pos.best_index_price + self.config.trail_gap),
+                    min(pos.entry_index_price - self.config.lock_amount, pos.best_index_price + self.config.trail_gap),
                 )
             elif profit >= self.config.breakeven_trigger:
                 pos.stage = "breakeven"

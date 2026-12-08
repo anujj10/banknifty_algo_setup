@@ -68,6 +68,7 @@ class BotState:
         self.lots = 0
         self.lot_size = 0
         self.quantity = 0
+        self.risk: dict[str, Any] = {}
         self.save()
 
     def log(self, message: str) -> None:
@@ -84,6 +85,10 @@ class BotState:
 
     def set_open(self, position: dict[str, Any]) -> None:
         self.open_position = position
+        self.save()
+
+    def set_risk(self, risk: dict[str, Any]) -> None:
+        self.risk = risk
         self.save()
 
     def close_trade(self, *, exit_index_price: float, reason: str) -> None:
@@ -131,6 +136,7 @@ class BotState:
             "lots": self.lots,
             "lot_size": self.lot_size,
             "quantity": self.quantity,
+            "risk": self.risk,
             "capital": self.capital,
             "target_delta": self.target_delta,
             "open_position": self.open_position,
@@ -243,7 +249,7 @@ def run(config_path: Path) -> None:
 
     exchange_segment = str(raw["exchange_segment"])
     product = str(raw.get("product", "MIS"))
-    lot_size = int(raw.get("lot_size", 35))
+    lot_size = int(raw.get("lot_size", 30))
     lots = int(raw.get("lots", 1))
     quantity = lots * lot_size
     prompt_credentials = bool(raw.get("prompt_credentials", True))

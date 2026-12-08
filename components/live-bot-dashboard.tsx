@@ -122,7 +122,7 @@ export function LiveBotDashboard() {
   const [indexToken, setIndexToken] = useState("BANKNIFTY_INDEX_TOKEN_FROM_SCRIP_MASTER")
   const [scripMasterCsv, setScripMasterCsv] = useState("")
   const [lots, setLots] = useState(1)
-  const [lotSize, setLotSize] = useState(35)
+  const [lotSize, setLotSize] = useState(30)
   const [capital, setCapital] = useState(200000)
 
   const refresh = async () => {

@@ -33,7 +33,7 @@ Update:
 - `option_selection.scrip_master_csv`: optional local Kotak `nse_fo` scrip-master CSV path. Leave blank to fetch with `client.scrip_master(exchange_segment="nse_fo")` after login.
 - `option_selection.target_delta`: keep `0.5`.
 - `lots`: keep `1` for now, or change later.
-- `lot_size`: keep `35` for Bank Nifty unless NSE changes the contract size.
+- `lot_size`: keep `30` for Bank Nifty unless NSE changes the contract size.
 
 The bot asks for credentials each time. You can prefill non-secret values in the config or environment variables, then press Enter to reuse them:
 
@@ -126,7 +126,7 @@ quantity = lots * lot_size
 With the current config this is:
 
 ```text
-1 * 35 = 35
+1 * 30 = 30
 ```
 
 The strategy needs enough closed candles before it can trade. With the defaults it waits for at least 200 closed candles so EMA/WMA/ADX are warmed up. If you want it ready immediately after market open, provide a CSV path in `seed_candles_csv` with columns:
@@ -136,3 +136,36 @@ time,open,high,low,close,volume
 ```
 
 `time` must be epoch seconds.
+
+## Fyers API execution bot
+
+`fyers_live_bot.py` runs the same closed-candle EMA/WMA strategy with Fyers API v3. A CALL signal buys an ATM Bank Nifty CE; a PUT signal buys an ATM PE. Its stop, trailing, and square-off signals sell the exact option contract it entered.
+
+Create a private config, which is intentionally ignored by Git:
+
+```powershell
+Copy-Item algo_bot\fyers-live.example.json algo_bot\fyers-live.local.json
+```
+
+Fill in your **activated API-trading** Fyers App ID, App Secret, and the exact local `redirect_uri` registered in the Fyers API dashboard. The app needs Profile, Funds/Orders/Positions/Trades, Market Data, and Order Placement permissions. You do not need to paste an access token: on the first run, the bot opens the official Fyers login page, waits for you to complete Fyers authentication, then caches the returned token in the ignored `algo_bot/fyers-token.json` file. If Fyers rejects an expired cached token on a later start, it automatically opens the same official login flow again.
+
+```powershell
+py -m pip install -r algo_bot\requirements.txt
+py -m algo_bot.fyers_live_bot --config algo_bot\fyers-live.local.json
+```
+
+Only after independently checking paper signals, selected symbols, lot size, exits, and the Fyers order permissions should you set both `dry_run` to `false` and `live_trading_confirmed` to `true`. The bot also stops new entries once `max_trades_per_day` or `max_daily_loss_inr` is reached. It refuses to restart if its state file records an open trade; reconcile that position in Fyers first to avoid duplicate orders.
+
+Fyers requires a currently compliant API-trading app and whitelisted static IP for order placement. As of April 2026, older API apps can fetch data but cannot place orders; activate the current app in the Fyers API dashboard before attempting live mode.
+
+### Live dashboard
+
+Start the Next.js app on the same machine as the bot, then open the **Live Bot** tab. The Fyers execution dashboard refreshes every three seconds and shows broker balance, used margin (when Fyers reports it), realised daily and overall P&L, current open-option P&L, position details, closed trades, win rate, and bot logs.
+
+```powershell
+pnpm dev
+```
+
+The dashboard is read-only and reads `algo_bot/fyers-live-state.json`; it does not contain your Fyers credentials and cannot submit, modify, or cancel orders.
+
+The dashboard also has **Start** and **Stop** controls for the Fyers bot. Once the dashboard is running, start the bot from the UI instead of running `run-fyers-live.ps1`; Fyers browser approval will open automatically when needed.
