@@ -54,7 +54,7 @@ export const DEFAULT_CONFIG: BacktestConfig = {
   useMonthlyStopAfterLoss: false,
   monthlyStopAfterLossPct: 3,
   lots: 1,
-  lotSize: INDICES[0].lotSize,
+  lotSize: INDICES.find((index) => index.label === "Bank Nifty")!.lotSize,
   delta: 0.5,
   slippage: 0.5,
   brokerPerLot: 40,
@@ -147,7 +147,8 @@ export function BacktestForm({
 }) {
   const [appId, setAppId] = useState("")
   const [accessToken, setAccessToken] = useState("")
-  const [symbol, setSymbol] = useState<string>(INDICES[0].symbol)
+  const bankNifty = INDICES.find((index) => index.label === "Bank Nifty")!
+  const [symbol] = useState<string>(bankNifty.symbol)
   const [resolution, setResolution] = useState<string>(RESOLUTIONS[0].value)
   const [from, setFrom] = useState(isoDaysAgo(30))
   const [to, setTo] = useState(isoDaysAgo(0))
@@ -155,23 +156,6 @@ export function BacktestForm({
 
   const setCfg = (patch: Partial<BacktestConfig>) =>
     setConfig((c) => ({ ...c, ...patch }))
-
-  const selectStrategy = (strategyType: BacktestConfig["strategyType"]) => {
-    if (strategyType === "smaWma") {
-      setConfig((c) => ({
-        ...c,
-        strategyType,
-        emaPeriod: 200,
-        smaPeriod: 31,
-        signalWmaPeriod: 50,
-        initialSL: 20,
-        breakevenTrigger: 10,
-        trailGap: 5,
-      }))
-      return
-    }
-    setCfg({ strategyType })
-  }
 
   const setNoTradeWindow = (
     index: number,
@@ -216,6 +200,7 @@ export function BacktestForm({
       {/* Credentials */}
       <section className="flex flex-col gap-3">
         <SectionTitle icon={KeyRound}>Fyers Credentials</SectionTitle>
+        <p className="text-xs leading-5 text-muted-foreground">No Fyers OAuth setup is needed for this backtest. Your App ID and daily access token are sent only with this historical-data request and are not saved.</p>
         <Field label="App ID" hint="e.g. XXXXXXXXXX-100">
           <input
             className={inputCls}
@@ -225,7 +210,7 @@ export function BacktestForm({
             autoComplete="off"
           />
         </Field>
-        <Field label="Access Token" hint="Daily access token from your Fyers auth flow">
+        <Field label="Access Token" hint="Daily Fyers token. Sent for this request only; it is not saved.">
           <input
             className={inputCls}
             placeholder="Paste access token"
@@ -243,25 +228,8 @@ export function BacktestForm({
       <section className="flex flex-col gap-3">
         <SectionTitle icon={LineChart}>Market & Range</SectionTitle>
         <Field label="Index">
-          <div className="grid grid-cols-2 gap-2">
-            {INDICES.map((idx) => (
-              <button
-                key={idx.symbol}
-                type="button"
-                onClick={() => {
-                  setSymbol(idx.symbol)
-                  setCfg({ lotSize: idx.lotSize })
-                }}
-                className={cn(
-                  "h-9 rounded-md border text-sm font-medium transition",
-                  symbol === idx.symbol
-                    ? "border-primary bg-primary/15 text-primary"
-                    : "border-border bg-input/30 text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {idx.label}
-              </button>
-            ))}
+          <div className="flex h-9 items-center rounded-md border border-primary bg-primary/10 px-3 text-sm font-medium text-primary">
+            Bank Nifty · NSE:NIFTYBANK-INDEX
           </div>
         </Field>
         <Field label="Timeframe">
@@ -305,21 +273,22 @@ export function BacktestForm({
         </div>
       </section>
 
+      <button
+        type="submit"
+        disabled={!canRun}
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {loading ? <><Loader2 className="size-4 animate-spin" /> Fetching candles and backtesting...</> : <><Play className="size-4" /> Run BANK NIFTY Backtest</>}
+      </button>
+
       <div className="h-px bg-border" />
 
       {/* Strategy params */}
       <section className="flex flex-col gap-3">
         <SectionTitle icon={SlidersHorizontal}>Strategy Parameters</SectionTitle>
-        <Field label="Strategy">
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => selectStrategy("emaWma")} className={cn("min-h-12 rounded-md border px-2 text-left text-xs font-medium transition", config.strategyType === "emaWma" ? "border-primary bg-primary/15 text-primary" : "border-border bg-input/30 text-muted-foreground hover:text-foreground")}>
-              EMA 200 + WMA crossover
-            </button>
-            <button type="button" onClick={() => selectStrategy("smaWma")} className={cn("min-h-12 rounded-md border px-2 text-left text-xs font-medium transition", config.strategyType === "smaWma" ? "border-primary bg-primary/15 text-primary" : "border-border bg-input/30 text-muted-foreground hover:text-foreground")}>
-              EMA 200 + SMA/WMA crossover
-            </button>
-          </div>
-        </Field>
+        <div className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm font-medium text-primary">
+          BANK NIFTY strategy: EMA 200 trend filter + WMA 100 price crossover
+        </div>
         {config.strategyType === "smaWma" && <p className="rounded-md bg-primary/10 p-3 text-xs leading-5 text-muted-foreground">CALL: price above EMA 200, price crosses above SMA 31, and SMA 31 is above WMA 50. PUT: price below EMA 200, price crosses below SMA 31, and SMA 31 is below WMA 50. This version never uses volume. Initial SL 20 pts; at +10 the stop moves to breakeven and trails 5 pts behind the best move.</p>}
         <div className="grid grid-cols-2 gap-3">
           <Field label="CALL / LONG trades">
@@ -688,23 +657,6 @@ export function BacktestForm({
         </div>
       </section>
 
-      <button
-        type="submit"
-        disabled={!canRun}
-        className="mt-1 flex h-11 items-center justify-center gap-2 rounded-md bg-primary font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {loading ? (
-          <>
-            <Loader2 className="size-4 animate-spin" />
-            Running backtest…
-          </>
-        ) : (
-          <>
-            <Play className="size-4" />
-            Run Backtest
-          </>
-        )}
-      </button>
     </form>
   )
 }

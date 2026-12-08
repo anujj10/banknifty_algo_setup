@@ -3,16 +3,12 @@
 import { useMemo, useState } from "react"
 import { Activity, AlertCircle, TrendingDown, CandlestickChart } from "lucide-react"
 import { BacktestForm, type RunPayload } from "@/components/backtest-form"
-import { BotDashboardSwitch } from "@/components/bot-dashboard-switch"
 import { StatCards } from "@/components/stat-cards"
 import { EquityChart } from "@/components/equity-chart"
 import { MetricsPanel } from "@/components/metrics-panel"
 import { TradesTable } from "@/components/trades-table"
-import { RobustnessAnalysisV2 } from "@/components/robustness-analysis-v2"
-import { RobustnessConditions } from "@/components/robustness-conditions"
 import { runBacktest } from "@/lib/backtest"
 import { INDICES } from "@/lib/format"
-import { ForwardPaperDesk } from "@/components/forward-paper-desk"
 import type { BacktestResult, Candle, MonthlyStat } from "@/lib/types"
 
 type YearCoverage = {
@@ -86,7 +82,6 @@ function mergeMonthlyNoLockComparison(actual: MonthlyStat[], noLock: MonthlyStat
 }
 
 export default function Page() {
-  const [view, setView] = useState<"live" | "paper" | "backtest" | "robustness">("live")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
@@ -156,58 +151,16 @@ export default function Page() {
             </div>
             <div>
               <h1 className="text-lg font-semibold tracking-tight text-balance">
-                Bank Nifty EMA/WMA Algo Desk
+                Bank Nifty EMA 200 / WMA 100 Backtest
               </h1>
               <p className="text-xs text-muted-foreground">
-                Fyers API trading bot and backtest workspace for the CALL / PUT strategy
+                Historical BANK NIFTY spot backtest · enter your Fyers App ID and access token
               </p>
             </div>
-          </div>
-          <div className="flex overflow-hidden rounded-md border border-border">
-            <button
-              type="button"
-              onClick={() => setView("live")}
-              className={`h-9 px-4 text-sm font-semibold transition ${view === "live" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              Live Bot
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("backtest")}
-              className={`h-9 px-4 text-sm font-semibold transition ${view === "backtest" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              Backtest
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("paper")}
-              className={`h-9 px-4 text-sm font-semibold transition ${view === "paper" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              Live Paper Test
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("robustness")}
-              className={`h-9 px-4 text-sm font-semibold transition ${view === "robustness" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              Robustness
-            </button>
           </div>
         </div>
       </header>
 
-      {view === "live" ? (
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-          <BotDashboardSwitch />
-        </div>
-      ) : view === "paper" ? (
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6"><ForwardPaperDesk /></div>
-      ) : view === "robustness" ? (
-        <>
-          <RobustnessAnalysisV2 />
-          <RobustnessConditions />
-        </>
-      ) : (
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[380px_1fr]">
         {/* Left: form */}
         <div className="lg:sticky lg:top-6 lg:self-start">
@@ -267,7 +220,6 @@ export default function Page() {
           )}
         </div>
       </div>
-      )}
     </main>
   )
 }
