@@ -55,8 +55,8 @@ export const DEFAULT_CONFIG: BacktestConfig = {
   monthlyStopAfterLossPct: 3,
   lots: 1,
   lotSize: INDICES.find((index) => index.label === "Bank Nifty")!.lotSize,
-  delta: 0.5,
-  slippage: 0.5,
+  delta: 1,
+  slippage: 0,
   brokerPerLot: 40,
   capital: 200000,
 }
@@ -634,27 +634,11 @@ export function BacktestForm({
           <Field label="Lots">
             <NumberInput value={config.lots} onChange={(n) => setCfg({ lots: n })} min={1} />
           </Field>
-          <Field label="Lot size (units)" hint="Nifty 75 · Bank Nifty 30">
-            <NumberInput value={config.lotSize} onChange={(n) => setCfg({ lotSize: n })} min={1} />
-          </Field>
-          <Field label="Option delta" hint="0.5 = ATM · premium = pts × delta">
-            <NumberInput value={config.delta} onChange={(n) => setCfg({ delta: n })} min={0.01} max={1} step={0.05} />
-          </Field>
-          <Field label="Slippage (pts/side)" hint="Applied on entry & exit">
-            <NumberInput value={config.slippage} onChange={(n) => setCfg({ slippage: n })} min={0} step={0.25} />
-          </Field>
-          <Field label="Cost / lot (₹)" hint="Round-trip brokerage + charges">
+          <Field label="Brokerage / lot (₹)" hint="Round-trip brokerage and charges">
             <NumberInput value={config.brokerPerLot} onChange={(n) => setCfg({ brokerPerLot: n })} min={0} step={5} />
           </Field>
-          <Field label="Capital (₹)" hint="For ROI %">
-            <NumberInput value={config.capital} onChange={(n) => setCfg({ capital: n })} min={1} step={10000} />
-          </Field>
-          <Field label="Qty / trade" hint="Lots × lot size">
-            <div className="flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 text-sm font-mono tabular-nums text-muted-foreground">
-              {(config.lots * config.lotSize).toLocaleString("en-IN")}
-            </div>
-          </Field>
         </div>
+        <p className="text-[11px] text-muted-foreground/70">Uses actual ATM option premiums and the current BANK NIFTY lot size (30 units).</p>
       </section>
 
     </form>

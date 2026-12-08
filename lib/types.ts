@@ -80,6 +80,10 @@ export interface Trade {
   exitReason: "SL Hit" | "Square Off" | "End of Data"
   maxFavorable: number
   slAtExit: number
+  optionSymbol?: string
+  entryPremium?: number
+  exitPremium?: number
+  underlyingPnl?: number
 }
 
 export interface BacktestResult {

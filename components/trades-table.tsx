@@ -17,7 +17,7 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
         <h3 className="text-sm font-semibold">Trade Log</h3>
         <div className="flex items-center gap-3">
           <span className="text-xs font-medium text-muted-foreground">
-            {trades.length} trades ({longTrades} CALL / LONG, {shortTrades} PUT / SHORT)
+            {trades.length} trades ({longTrades} CALL buys, {shortTrades} PUT buys)
           </span>
           <button
             type="button"
@@ -36,14 +36,16 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
             <tr className="text-left text-xs text-muted-foreground">
               <th className="px-4 py-2 font-medium">#</th>
               <th className="px-4 py-2 font-medium">Side</th>
+              <th className="px-4 py-2 font-medium">ATM contract</th>
               <th className="px-4 py-2 font-medium">Entry</th>
-              <th className="px-4 py-2 text-right font-medium">Entry px</th>
+              <th className="px-4 py-2 text-right font-medium">Spot</th>
+              <th className="px-4 py-2 text-right font-medium">Buy premium</th>
               <th className="px-4 py-2 text-right font-medium">Lots</th>
               <th className="px-4 py-2 font-medium">Exit</th>
-              <th className="px-4 py-2 text-right font-medium">Exit px</th>
-              <th className="px-4 py-2 text-right font-medium">MFE</th>
+              <th className="px-4 py-2 text-right font-medium">Spot</th>
+              <th className="px-4 py-2 text-right font-medium">Sell premium</th>
               <th className="px-4 py-2 font-medium">Reason</th>
-              <th className="px-4 py-2 text-right font-medium">P&L (pts)</th>
+              <th className="px-4 py-2 text-right font-medium">Premium P&L (pts)</th>
               <th className="px-4 py-2 text-right font-medium">P&L (₹)</th>
             </tr>
           </thead>
@@ -52,20 +54,20 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
               <tr key={t.id} className="border-t border-border/60">
                 <td className="px-4 py-2 text-muted-foreground">{t.id}</td>
                 <td className={cn("px-4 py-2 text-xs font-semibold", t.side === "LONG" ? "text-primary" : "text-destructive")}>
-                  {t.side === "LONG" ? "CALL / LONG" : "PUT / SHORT"}
+                  {t.side === "LONG" ? "BUY CALL" : "BUY PUT"}
                 </td>
+                <td className="whitespace-nowrap px-4 py-2 font-mono text-xs">{t.optionSymbol ?? "—"}</td>
                 <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted-foreground">
                   {fmtDateTime(t.entryTime)}
                 </td>
                 <td className="px-4 py-2 text-right font-mono tabular-nums">{fmtNum(t.entryPrice)}</td>
+                <td className="px-4 py-2 text-right font-mono tabular-nums font-semibold">{t.entryPremium == null ? "—" : fmtNum(t.entryPremium)}</td>
                 <td className="px-4 py-2 text-right font-mono tabular-nums text-muted-foreground">{fmtNum(t.lots, 2)}</td>
                 <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted-foreground">
                   {fmtDateTime(t.exitTime)}
                 </td>
                 <td className="px-4 py-2 text-right font-mono tabular-nums">{fmtNum(t.exitPrice)}</td>
-                <td className="px-4 py-2 text-right font-mono tabular-nums text-muted-foreground">
-                  {fmtNum(t.maxFavorable, 0)}
-                </td>
+                <td className="px-4 py-2 text-right font-mono tabular-nums font-semibold">{t.exitPremium == null ? "—" : fmtNum(t.exitPremium)}</td>
                 <td className="px-4 py-2">
                   <span
                     className={cn(
@@ -98,7 +100,7 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
             ))}
             {trades.length === 0 && (
               <tr>
-                <td colSpan={11} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                <td colSpan={13} className="px-4 py-10 text-center text-sm text-muted-foreground">
                   No trades were generated for these parameters and date range.
                 </td>
               </tr>

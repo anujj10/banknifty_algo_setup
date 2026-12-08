@@ -376,6 +376,35 @@ export function runBacktest(candles: Candle[], config: BacktestConfig, evaluatio
   return result
 }
 
+export function revalueWithOptionPremiums(
+  result: BacktestResult,
+  fills: Map<number, { symbol: string; entryPremium: number; exitPremium: number }>,
+  config: BacktestConfig,
+): BacktestResult {
+  const lotSize = 30
+  const trades = result.trades.map((trade) => {
+    const fill = fills.get(trade.id)
+    if (!fill) throw new Error(`Missing historical option prices for trade ${trade.id}.`)
+    const premiumPnl = fill.exitPremium - fill.entryPremium
+    const quantity = trade.lots * lotSize
+    const brokerage = config.brokerPerLot * trade.lots
+    const grossPnlCurrency = premiumPnl * quantity
+    return {
+      ...trade,
+      qty: quantity,
+      optionSymbol: fill.symbol,
+      entryPremium: fill.entryPremium,
+      exitPremium: fill.exitPremium,
+      underlyingPnl: trade.pnl,
+      pnl: premiumPnl,
+      grossPnl: premiumPnl,
+      costCurrency: brokerage,
+      pnlCurrency: grossPnlCurrency - brokerage,
+    }
+  })
+  return buildResult(trades, { ...config, lotSize, delta: 1, slippage: 0 }, lotSize * config.lots)
+}
+
 function buildResult(trades: Trade[], config: BacktestConfig, qty: number): BacktestResult {
   let netPnl = 0
   let grossProfit = 0

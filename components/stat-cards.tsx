@@ -32,48 +32,37 @@ function Card({
 
 export function StatCards({ result }: { result: BacktestResult }) {
   const s = result.stats
-  const netTone = s.netPnl > 0 ? "pos" : s.netPnl < 0 ? "neg" : "neutral"
   const pnlTone = s.netPnlCurrency > 0 ? "pos" : s.netPnlCurrency < 0 ? "neg" : "neutral"
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Capital / ROI row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card
           label="Net P&L (₹)"
           value={fmtInr(s.netPnlCurrency, true)}
           tone={pnlTone}
-          sub={`after ₹${Math.round(s.totalCost).toLocaleString("en-IN")} costs`}
+          sub="option premium change × quantity, less brokerage"
         />
         <Card
-          label="ROI"
-          value={`${fmtPts(s.roi, 2)}%`}
-          tone={s.roi >= 0 ? "pos" : "neg"}
-          sub={`on ${fmtInr(s.capital)} capital`}
+          label="Brokerage & charges"
+          value={fmtInr(s.totalCost)}
+          sub="round trip, all trades"
         />
         <Card
-          label="Final Capital"
-          value={fmtInr(s.finalCapital)}
-          tone={pnlTone}
-          sub={`${Math.round(s.qty).toLocaleString("en-IN")} avg qty/trade`}
-        />
-        <Card
-          label="Max Drawdown (₹)"
+          label="Max drawdown (₹)"
           value={fmtInr(-s.maxDrawdownCurrency)}
           tone="neg"
           sub="peak to trough"
         />
+        <Card label="Trades / win rate" value={`${s.totalTrades} / ${fmtNum(s.winRate, 1)}%`} sub={`${s.wins} wins · ${s.losses} losses`} />
       </div>
 
-      {/* Points / quality row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Card label="Net P&L (pts)" value={fmtPts(s.netPnl)} tone={netTone} sub={`${s.totalTrades} trades`} />
-        <Card label="Win Rate" value={`${fmtNum(s.winRate, 1)}%`} sub={`${s.wins}W / ${s.losses}L`} />
+        <Card label="Premium P&L (pts)" value={fmtPts(s.netPnl)} tone={pnlTone} sub="sum of option premium changes" />
         <Card label="Profit Factor" value={fmtNum(s.profitFactor)} sub="gross profit / gross loss" />
-        <Card label="Expectancy (pts)" value={fmtPts(s.expectancy)} tone={s.expectancy >= 0 ? "pos" : "neg"} sub="per trade" />
-        <Card label="Avg Win (pts)" value={fmtPts(s.avgWin)} tone="pos" />
-        <Card label="Avg Loss (pts)" value={fmtPts(-s.avgLoss)} tone="neg" />
-        <Card label="Slippage cost (pts)" value={fmtNum(s.totalSlippagePts, 1)} tone="neg" sub="total, both sides" />
+        <Card label="Expectancy (premium pts)" value={fmtPts(s.expectancy)} tone={s.expectancy >= 0 ? "pos" : "neg"} sub="per trade" />
+        <Card label="Avg win (premium pts)" value={fmtPts(s.avgWin)} tone="pos" />
+        <Card label="Avg loss (premium pts)" value={fmtPts(-s.avgLoss)} tone="neg" />
         <Card
           label="Best / Worst"
           value={`${fmtPts(s.bestTrade, 0)} / ${fmtPts(s.worstTrade, 0)}`}
