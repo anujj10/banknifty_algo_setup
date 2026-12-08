@@ -55,7 +55,7 @@ export const DEFAULT_CONFIG: BacktestConfig = {
   monthlyStopAfterLossPct: 3,
   lots: 1,
   lotSize: INDICES.find((index) => index.label === "Bank Nifty")!.lotSize,
-  delta: 1,
+  delta: 0.5,
   slippage: 0,
   brokerPerLot: 40,
   capital: 200000,
@@ -106,7 +106,7 @@ function NumberInput({
 }: {
   value: number
   onChange: (n: number) => void
-  step?: number
+  step?: number | "any"
   min?: number
   max?: number
 }) {
@@ -184,7 +184,7 @@ export function BacktestForm({
       }
     })
 
-  const canRun = appId.trim() && accessToken.trim() && !loading
+  const canRun = appId.trim() && accessToken.trim() && config.delta > 0 && config.delta <= 1 && !loading
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -631,6 +631,9 @@ export function BacktestForm({
       <section className="flex flex-col gap-3">
         <SectionTitle icon={Wallet}>Position & Costs</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
+          <Field label="Assumed option delta" hint="Magnitude for both calls and puts; e.g. 0.50">
+            <NumberInput value={config.delta} onChange={(delta) => setCfg({ delta })} min={0} max={1} step="any" />
+          </Field>
           <Field label="Lots">
             <NumberInput value={config.lots} onChange={(n) => setCfg({ lots: n })} min={1} />
           </Field>
@@ -638,7 +641,7 @@ export function BacktestForm({
             <NumberInput value={config.brokerPerLot} onChange={(n) => setCfg({ brokerPerLot: n })} min={0} step={5} />
           </Field>
         </div>
-        <p className="text-[11px] text-muted-foreground/70">Uses actual ATM option premiums and the current BANK NIFTY lot size (30 units).</p>
+        <p className="text-[11px] text-muted-foreground/70">Estimates INR P&L from directional spot points × your delta × 30 units per lot, less round-trip charges. No option price history is used.</p>
       </section>
 
     </form>

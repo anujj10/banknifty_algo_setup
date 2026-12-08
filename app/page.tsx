@@ -22,6 +22,7 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<BacktestResult | null>(null)
   const [meta, setMeta] = useState<{
+    delta: number
     candles: number
     requestedFrom: string
     requestedTo: string
@@ -47,10 +48,11 @@ export default function Page() {
         }),
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.error || "Could not backtest BANK NIFTY option premiums.")
+      if (!response.ok) throw new Error(data.error || "Could not run the BANK NIFTY spot backtest.")
       if (!data.result) throw new Error("The backtest response did not include a result.")
       setResult(data.result as BacktestResult)
       setMeta({
+        delta: Number(data.delta),
         candles: Number(data.candles),
         requestedFrom: payload.from,
         requestedTo: payload.to,
@@ -76,7 +78,7 @@ export default function Page() {
           </div>
           <div>
             <h1 className="text-lg font-semibold tracking-tight text-balance">Bank Nifty EMA 200 / WMA 100 Backtest</h1>
-            <p className="text-xs text-muted-foreground">ATM option premium P&amp;L using Fyers historical candles</p>
+            <p className="text-xs text-muted-foreground">Historical Fyers spot candles with configurable fixed-delta P&amp;L estimates</p>
             <Link href="/paper" className="mt-2 inline-block text-sm text-primary underline">Live Bank Nifty paper trading</Link>
           </div>
         </div>
@@ -99,9 +101,9 @@ export default function Page() {
             <>
               {meta && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5"><Activity className="size-3.5 text-primary" />BANK NIFTY ATM options</span>
+                  <span className="inline-flex items-center gap-1.5"><Activity className="size-3.5 text-primary" />BANK NIFTY spot · delta {meta.delta}</span>
                   <span className="inline-flex items-center gap-1.5"><CandlestickChart className="size-3.5" />{meta.candles.toLocaleString()} spot candles processed</span>
-                  <span className="inline-flex items-center gap-1.5">Option premium P&amp;L: {meta.returnedFrom} to {meta.returnedTo}{meta.requestedFrom !== meta.returnedFrom || meta.requestedTo !== meta.returnedTo ? ` (requested ${meta.requestedFrom} to ${meta.requestedTo})` : ""}</span>
+                  <span className="inline-flex items-center gap-1.5">Tested spot range: {meta.returnedFrom} to {meta.returnedTo}{meta.requestedFrom !== meta.returnedFrom || meta.requestedTo !== meta.returnedTo ? ` (requested ${meta.requestedFrom} to ${meta.requestedTo})` : ""}</span>
                   <span className="inline-flex items-center gap-1.5 font-medium">CALL on long signal · PUT on short signal</span>
                 </div>
               )}
@@ -113,7 +115,7 @@ export default function Page() {
               ) : null}
               <StatCards result={result} />
               <EquityChart result={result} />
-              <TradesTable result={result} label="Bank Nifty ATM options" />
+              {meta && <TradesTable result={result} label="Bank Nifty Spot Delta" delta={meta.delta} />}
             </>
           )}
         </div>
@@ -126,7 +128,7 @@ function EmptyState() {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-card/40 p-8">
       <h2 className="text-base font-semibold">Ready to backtest</h2>
-      <p className="text-sm text-muted-foreground">Enter your Fyers App ID and daily access token, select a date range, lots, and brokerage, then run the BANK NIFTY EMA 200 / WMA 100 backtest. Signals use BANK NIFTY spot; entries and exits are valued from the matching ATM option premium candles.</p>
+      <p className="text-sm text-muted-foreground">Enter your Fyers App ID and daily access token, select a date range, delta, lots, and charges, then run the BANK NIFTY EMA 200 / WMA 100 backtest. Entries and exits use spot; INR P&amp;L is an estimate, not historical option premium P&amp;L.</p>
     </div>
   )
 }

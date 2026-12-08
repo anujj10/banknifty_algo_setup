@@ -34,7 +34,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-baseline gap-3">
           <h3 className="text-sm font-semibold">
-            {isInr ? "Equity Curve" : "Cumulative P&L Curve"}
+            {isInr ? "Estimated Equity Curve" : "Cumulative Spot P&L"}
           </h3>
           <span className="font-mono text-sm text-muted-foreground">
             {isInr
@@ -55,7 +55,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
                   : "bg-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              {m === "inr" ? "₹" : "Points"}
+              {m === "inr" ? "₹" : "Spot points"}
             </button>
           ))}
         </div>

@@ -32,46 +32,44 @@ function stamp(): string {
 }
 
 /** Download the trade log as CSV. */
-export function exportTradesCsv(result: BacktestResult, label: string): void {
+export function exportTradesCsv(result: BacktestResult, label: string, delta: number): void {
   const header = [
     "#",
     "Side",
-    "ATM Option Contract",
     "Entry Time (IST)",
     "Underlying Entry Spot",
-    "Option Buy Premium",
     "Lots",
     "Qty",
     "Exit Time (IST)",
     "Underlying Exit Spot",
-    "Option Sell Premium",
     "Spot MFE (pts)",
     "Spot SL at Exit (pts)",
     "Exit Reason",
-    "Gross P&L (pts)",
-    "Net P&L (pts)",
+    "Gross Spot P&L (pts)",
+    "Net Spot P&L (pts)",
+    "Assumed Delta",
+    "Estimated Option Change (pts)",
     "Cost (INR)",
-    "Net P&L (INR)",
+    "Estimated Net P&L (INR)",
   ]
   const rows: (string | number)[][] = [header]
   for (const t of result.trades) {
     rows.push([
       t.id,
       t.side === "LONG" ? "BUY CALL" : "BUY PUT",
-      t.optionSymbol ?? "",
       fmtDateTime(t.entryTime),
       t.entryPrice.toFixed(2),
-      t.entryPremium?.toFixed(2) ?? "",
       t.lots.toFixed(2),
       t.qty.toFixed(2),
       fmtDateTime(t.exitTime),
       t.exitPrice.toFixed(2),
-      t.exitPremium?.toFixed(2) ?? "",
       t.maxFavorable.toFixed(2),
       t.slAtExit.toFixed(2),
       t.exitReason,
       t.grossPnl.toFixed(2),
       t.pnl.toFixed(2),
+      delta,
+      (t.pnl * delta).toFixed(2),
       Math.round(t.costCurrency),
       Math.round(t.pnlCurrency),
     ])

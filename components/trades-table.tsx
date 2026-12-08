@@ -6,7 +6,7 @@ import { fmtDateTime, fmtInr, fmtNum, fmtPts } from "@/lib/format"
 import { exportTradesCsv } from "@/lib/export"
 import type { BacktestResult } from "@/lib/types"
 
-export function TradesTable({ result, label }: { result: BacktestResult; label: string }) {
+export function TradesTable({ result, label, delta }: { result: BacktestResult; label: string; delta: number }) {
   const { trades } = result
   const longTrades = trades.filter((t) => t.side === "LONG").length
   const shortTrades = trades.filter((t) => t.side === "SHORT").length
@@ -21,7 +21,7 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
           </span>
           <button
             type="button"
-            onClick={() => exportTradesCsv(result, label)}
+            onClick={() => exportTradesCsv(result, label, delta)}
             disabled={trades.length === 0}
             className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -36,17 +36,15 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
             <tr className="text-left text-xs text-muted-foreground">
               <th className="px-4 py-2 font-medium">#</th>
               <th className="px-4 py-2 font-medium">Side</th>
-              <th className="px-4 py-2 font-medium">ATM contract</th>
               <th className="px-4 py-2 font-medium">Entry</th>
               <th className="px-4 py-2 text-right font-medium">Spot</th>
-              <th className="px-4 py-2 text-right font-medium">Buy premium</th>
               <th className="px-4 py-2 text-right font-medium">Lots</th>
               <th className="px-4 py-2 font-medium">Exit</th>
               <th className="px-4 py-2 text-right font-medium">Spot</th>
-              <th className="px-4 py-2 text-right font-medium">Sell premium</th>
               <th className="px-4 py-2 font-medium">Reason</th>
-              <th className="px-4 py-2 text-right font-medium">Premium P&L (pts)</th>
-              <th className="px-4 py-2 text-right font-medium">P&L (₹)</th>
+              <th className="px-4 py-2 text-right font-medium">Spot P&L (pts)</th>
+              <th className="px-4 py-2 text-right font-medium">Est. option change (pts)</th>
+              <th className="px-4 py-2 text-right font-medium">Est. net P&L (₹)</th>
             </tr>
           </thead>
           <tbody>
@@ -56,18 +54,15 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
                 <td className={cn("px-4 py-2 text-xs font-semibold", t.side === "LONG" ? "text-primary" : "text-destructive")}>
                   {t.side === "LONG" ? "BUY CALL" : "BUY PUT"}
                 </td>
-                <td className="whitespace-nowrap px-4 py-2 font-mono text-xs">{t.optionSymbol ?? "—"}</td>
                 <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted-foreground">
                   {fmtDateTime(t.entryTime)}
                 </td>
                 <td className="px-4 py-2 text-right font-mono tabular-nums">{fmtNum(t.entryPrice)}</td>
-                <td className="px-4 py-2 text-right font-mono tabular-nums font-semibold">{t.entryPremium == null ? "—" : fmtNum(t.entryPremium)}</td>
                 <td className="px-4 py-2 text-right font-mono tabular-nums text-muted-foreground">{fmtNum(t.lots, 2)}</td>
                 <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted-foreground">
                   {fmtDateTime(t.exitTime)}
                 </td>
                 <td className="px-4 py-2 text-right font-mono tabular-nums">{fmtNum(t.exitPrice)}</td>
-                <td className="px-4 py-2 text-right font-mono tabular-nums font-semibold">{t.exitPremium == null ? "—" : fmtNum(t.exitPremium)}</td>
                 <td className="px-4 py-2">
                   <span
                     className={cn(
@@ -88,6 +83,7 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
                 >
                   {fmtPts(t.pnl)}
                 </td>
+                <td className="px-4 py-2 text-right font-mono tabular-nums">{fmtPts(t.pnl * delta)}</td>
                 <td
                   className={cn(
                     "px-4 py-2 text-right font-mono font-semibold tabular-nums",
@@ -100,7 +96,7 @@ export function TradesTable({ result, label }: { result: BacktestResult; label: 
             ))}
             {trades.length === 0 && (
               <tr>
-                <td colSpan={13} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                <td colSpan={11} className="px-4 py-10 text-center text-sm text-muted-foreground">
                   No trades were generated for these parameters and date range.
                 </td>
               </tr>

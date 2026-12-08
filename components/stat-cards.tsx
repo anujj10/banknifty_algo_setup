@@ -38,10 +38,10 @@ export function StatCards({ result }: { result: BacktestResult }) {
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card
-          label="Net P&L (₹)"
+          label="Est. net P&L (₹)"
           value={fmtInr(s.netPnlCurrency, true)}
           tone={pnlTone}
-          sub="option premium change × quantity, less brokerage"
+          sub="spot move × delta × quantity, less charges"
         />
         <Card
           label="Brokerage & charges"
@@ -58,11 +58,11 @@ export function StatCards({ result }: { result: BacktestResult }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Card label="Premium P&L (pts)" value={fmtPts(s.netPnl)} tone={pnlTone} sub="sum of option premium changes" />
+        <Card label="Spot P&L (pts)" value={fmtPts(s.netPnl)} tone={pnlTone} sub="sum of directional spot points" />
         <Card label="Profit Factor" value={fmtNum(s.profitFactor)} sub="gross profit / gross loss" />
-        <Card label="Expectancy (premium pts)" value={fmtPts(s.expectancy)} tone={s.expectancy >= 0 ? "pos" : "neg"} sub="per trade" />
-        <Card label="Avg win (premium pts)" value={fmtPts(s.avgWin)} tone="pos" />
-        <Card label="Avg loss (premium pts)" value={fmtPts(-s.avgLoss)} tone="neg" />
+        <Card label="Expectancy (spot pts)" value={fmtPts(s.expectancy)} tone={s.expectancy >= 0 ? "pos" : "neg"} sub="per trade" />
+        <Card label="Avg win (spot pts)" value={fmtPts(s.avgWin)} tone="pos" />
+        <Card label="Avg loss (spot pts)" value={fmtPts(-s.avgLoss)} tone="neg" />
         <Card
           label="Best / Worst"
           value={`${fmtPts(s.bestTrade, 0)} / ${fmtPts(s.worstTrade, 0)}`}
